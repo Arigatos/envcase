@@ -28,7 +28,7 @@ Full documentation and API reference: [packages/envcase/README.md](./packages/en
 
 ## Requirements
 
-- **Node.js 20+** (CI runs on Node 20, 22 and 24). The library also runs in Vite, Deno and edge runtimes.
+- **Node.js 20+** (CI runs on Node 20, 22 and 24). The library also works with Vite, Deno and edge runtimes.
 - **[Bun](https://bun.sh) 1.4.2** to work on this repository (package manager and script runner).
 
 ## Contributing
@@ -40,11 +40,12 @@ bun run test             # run all tests (vitest)
 bun run test:coverage    # tests + coverage report; fails below 100% on packages/*/src
 bun run lint             # lint the envcase package (eslint)
 bun run typecheck        # type-check the envcase package (tsc)
+bun run format           # format everything with Prettier (CI runs format:check)
 ```
 
 > Use `bun run test`, not `bun test`: `bun test` starts Bun's built-in test runner instead of vitest.
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, build and tests on Node 20, 22 and 24 for every push to `main` and every pull request. One entry runs `test:coverage`, so a coverage drop fails the build.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, build and tests on Node 20, 22 and 24 for every push to `main` and every pull request. The Node 22 entry also runs `format:check` and `test:coverage`, so unformatted code or a coverage drop fails the build.
 
 ## Releasing
 
@@ -58,7 +59,7 @@ bun run release 1.0.0-beta.1     # explicit version
 bun run release patch --dry-run  # show what would happen, change nothing
 ```
 
-The script checks that you are on `main` with a clean working tree, runs typecheck, lint and tests, bumps the version in `packages/envcase/package.json` (and the version column above), commits `[chore] Release X` and creates an annotated tag `vX`.
+The script checks that you are on `main` with a clean working tree, runs typecheck, lint, build and tests, bumps the version in `packages/envcase/package.json` (and the version column above), commits `[chore] Release X` and creates an annotated tag `vX`.
 
 Then:
 

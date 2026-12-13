@@ -3,71 +3,47 @@
 [![CI](https://github.com/Arigatos/envcase/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arigatos/envcase/actions/workflows/ci.yml)
 [![npm version](https://img.shields.io/npm/v/envcase.svg)](https://www.npmjs.com/package/envcase)
 
-**Type-safe, framework-agnostic environment variable validation with Zod.**
+Validate environment variables with Zod and get them back as a typed object.
 
-Stop accessing `process.env` directly and getting untyped strings. `envcase` validates your environment variables at startup, converts them to the right types, and gives you a fully-typed object with great autocomplete — or crashes loudly with a human-readable error before your app ever runs.
-
----
-
-## Before & After
-
-**Before — raw `process.env`:**
+Everything in `process.env` is a `string | undefined`. envcase checks your variables against a Zod schema when your app starts, converts them to the types you declared, and throws one readable error listing every missing or invalid variable.
 
 ```ts
-// No types. No validation. Surprises at runtime.
-const port = process.env.PORT        // string | undefined
-const db   = process.env.DATABASE_URL // string | undefined — could be missing
-
-app.listen(port)  // ❌ TypeError: port is not a number
+// Without envcase
+const port = process.env.PORT           // string | undefined
+const retries = process.env.MAX_RETRIES // "3", not 3
+retries + 1                             // "31"
 ```
 
-**After — envcase:**
-
 ```ts
+// With envcase
 import { defineEnv } from 'envcase'
 import { z } from 'zod'
 
 export const env = defineEnv({
-  PORT:         z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
-  NODE_ENV:     z.enum(['development', 'staging', 'production']),
+  PORT:        z.coerce.number().default(3000),
+  MAX_RETRIES: z.coerce.number().int().min(0),
+  NODE_ENV:    z.enum(['development', 'staging', 'production']),
 })
 
-// Fully typed — autocomplete works, no guessing:
-env.PORT         // number
-env.DATABASE_URL // string
-env.NODE_ENV     // "development" | "staging" | "production"
-env.TYPO_URL     // ❌ TypeScript error — doesn't exist
+env.PORT        // number
+env.MAX_RETRIES // number
+env.NODE_ENV    // "development" | "staging" | "production"
+env.TYPO        // TypeScript error
 ```
-
-If any variable is missing or invalid, `envcase` throws a clear error **at startup** — not buried deep in a runtime failure.
-
----
 
 ## Install
 
 ```bash
 npm install envcase zod
-# or
-pnpm add envcase zod
-# or
-yarn add envcase zod
-# or
-bun add envcase zod
 ```
 
-> Zod is a peer dependency. You control the version. Supported: Zod 3.23+ and any Zod 4.x.
+Zod is a peer dependency, so you choose the version. Supported: Zod 3.23+ and 4.x.
 
-### Requirements
+Requires Node.js 20 or newer. envcase also works with Vite and Deno, and in edge runtimes when you pass the environment yourself (see [Adapters](#adapters)).
 
-- **Node.js 20 or newer** (for Node apps and the CLI)
-- Also runs in Vite, Deno and edge runtimes (e.g. Cloudflare Workers, Vercel Edge) — see [Adapters](#adapters)
+## Usage
 
----
-
-## Basic Usage
-
-Create an `env.ts` file and import it everywhere instead of `process.env`:
+Define your variables once, in their own file, and import `env` instead of reading `process.env`:
 
 ```ts
 // src/env.ts
@@ -89,224 +65,80 @@ export const env = defineEnv(schema)
 // src/server.ts
 import { env } from './env'
 
-app.listen(env.PORT, () => {
-  console.log(`Server running in ${env.NODE_ENV} mode`)
-})
+app.listen(env.PORT)
 ```
 
-> **Tip:** Export `schema` alongside `env`. The CLI commands (`envcase generate`, `envcase check`) import your schema file and read the `schema` export. While the CLI loads the file, `defineEnv` doesn't throw, so the CLI can check your `.env` file even when `process.env` is incomplete.
+Exporting `schema` as well as `env` lets the [CLI](#cli) read your schema.
 
----
-
-## Full API
+## API
 
 ### `defineEnv(schema, options?)`
 
-Validates environment variables against a Zod schema. Returns a frozen, fully-typed object.
+Validates the environment against `schema` and returns a frozen object typed from it. If anything fails, it throws an `EnvCaseError` that lists every problem at once.
 
-```ts
-import { defineEnv } from 'envcase'
+`schema` is a plain object of Zod validators, keyed by variable name.
 
-const env = defineEnv(schema, options)
-```
+| Option                   | Type                                     | Default     | Description                                                                         |
+| ------------------------ | ---------------------------------------- | ----------- | ----------------------------------------------------------------------------------- |
+| `adapter`                | `'node' \| 'vite' \| 'deno' \| 'custom'` | auto-detect | Where to read variables from                                                        |
+| `source`                 | `Record<string, string \| undefined>`    |             | Read from this object instead. Required with `adapter: 'custom'`                    |
+| `prefix`                 | `string`                                 |             | Read each key as `prefix + key`, e.g. `'VITE_'` reads `VITE_API_URL` into `API_URL` |
+| `onError`                | `'throw' \| 'warn' \| 'silent'`          | `'throw'`   | What to do when validation fails                                                    |
+| `emptyStringAsUndefined` | `boolean`                                | `true`      | Treat `KEY=` (an empty value) as missing                                            |
 
-#### `schema`
+With `onError: 'warn'` or `'silent'`, invalid fields are left out of the result, so it is typed as `Partial<...>`. Keep the default unless you have a reason not to: an app that starts with a broken config usually fails later in a harder-to-debug way.
 
-A plain object mapping variable names to Zod validators:
-
-```ts
-defineEnv({
-  MY_STRING:  z.string(),
-  MY_NUMBER:  z.coerce.number(),
-  MY_BOOLEAN: z.coerce.boolean(),
-  MY_ENUM:    z.enum(['a', 'b', 'c']),
-  MY_URL:     z.string().url(),
-  MY_OPT:     z.string().optional(),
-  MY_DEFAULT: z.coerce.number().default(8080),
-})
-```
-
-#### `options`
-
-| Option                   | Type                                     | Default     | Description                                                                                          |
-| ------------------------ | ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
-| `adapter`                | `'node' \| 'vite' \| 'deno' \| 'custom'` | auto-detect | Which env source to use                                                                              |
-| `source`                 | `Record<string, string \| undefined>`    | —           | Custom env object. Use with `adapter: 'custom'` or alone as a shorthand                              |
-| `prefix`                 | `string`                                 | —           | Strip a prefix from source keys before matching schema (e.g. `'VITE_'`, `'NEXT_PUBLIC_'`)            |
-| `onError`                | `'throw' \| 'warn' \| 'silent'`          | `'throw'`   | Behaviour when validation fails. With `'warn'`/`'silent'` the result is typed as `Partial`           |
-| `emptyStringAsUndefined` | `boolean`                                | `true`      | Treat empty values (`PORT=`) as missing, so defaults apply and required vars are reported as missing |
-
-#### Type inference
-
-The return type is fully inferred from your schema — no manual typing needed:
+To name the type of your env, use `InferEnv`:
 
 ```ts
 import type { InferEnv } from 'envcase'
 
-const schema = {
-  PORT: z.coerce.number(),
-  HOST: z.string(),
-}
-
-type MyEnv = InferEnv<typeof schema>
-// { PORT: number; HOST: string }
+type Env = InferEnv<typeof schema> // { DATABASE_URL: string; PORT: number; ... }
 ```
 
----
+### Booleans and empty values
 
-## Coercion
+Zod's `z.coerce.boolean()` uses JavaScript's `Boolean()`, which turns any non-empty string into `true`, including `"false"`. envcase reads boolean fields itself:
 
-All environment variables are strings at runtime. `envcase` uses Zod's coercion — with one important fix for booleans:
+- `true`, `1`, `yes`, `on` → `true`
+- `false`, `0`, `no`, `off` → `false`
+- anything else is a validation error
 
-| Schema                            | Input string     | Output              |
-| --------------------------------- | ---------------- | ------------------- |
-| `z.coerce.number()`               | `"3000"`         | `3000`              |
-| `z.coerce.boolean()`              | `"true"`         | `true`              |
-| `z.coerce.boolean()`              | `"1"`            | `true`              |
-| `z.coerce.boolean()`              | `"false"`        | `false`             |
-| `z.coerce.boolean()`              | `"0"`            | `false`             |
-| `z.coerce.boolean()`              | `"yes"` / `"on"` | `true`              |
-| `z.coerce.boolean()`              | `"no"` / `"off"` | `false`             |
-| `z.coerce.boolean()`              | `"maybe"`        | ❌ validation error |
-| `z.coerce.number().default(3000)` | `""` (empty)     | `3000`              |
+Matching is case-insensitive.
 
-> **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `false`/`0`/`no`/`off` become `false` and `true`/`1`/`yes`/`on` become `true` (case-insensitive). Any other value (e.g. `"maybe"`) is a validation error instead of silently becoming `true`.
->
-> Empty values are treated as missing by default, so `PORT=` falls back to the default instead of becoming `0`. Pass `emptyStringAsUndefined: false` to keep empty strings.
-
----
+Empty values count as missing, so `PORT=` falls back to the default instead of becoming `0`, and a required `DATABASE_URL=` is reported as missing. Set `emptyStringAsUndefined: false` to keep empty strings.
 
 ## Adapters
 
-Adapters tell `envcase` where to read variables from. By default, `envcase` auto-detects the runtime.
+Without an `adapter` option, envcase checks for Deno (`Deno.env`), then Vite (`import.meta.env`), and otherwise reads `process.env`.
 
-### Auto-detect
+**Node.js.** The default. `{ adapter: 'node' }` makes it explicit.
 
-When no `adapter` is specified, `envcase` picks the right source automatically:
-
-1. **Deno** — if `globalThis.Deno` is defined, uses `Deno.env`
-2. **Vite** — if `import.meta.env` is available, uses that
-3. **Node.js** — fallback, reads `process.env`
+**Vite.** By default, Vite only exposes variables that start with `VITE_`. Use `prefix` so your code uses the short names:
 
 ```ts
-// No adapter needed — envcase figures it out
-export const env = defineEnv(schema)
-```
-
-### Node.js
-
-Reads from `process.env`. The default in Node.js environments.
-
-```ts
-export const env = defineEnv(schema)
-// or explicitly:
-export const env = defineEnv(schema, { adapter: 'node' })
-```
-
-### Vite
-
-Reads from `import.meta.env`. Use in Vite-based projects (React, Vue, Svelte, etc.).
-
-Vite requires public variables to be prefixed with `VITE_`. Use the `prefix` option so your schema keys stay clean:
-
-```ts
-// .env file:        VITE_API_URL=https://api.example.com
-// Schema key:       API_URL
-// Accessed as:      env.API_URL
-
+// .env: VITE_API_URL=https://api.example.com
 export const env = defineEnv(
-  { API_URL: z.string().url(), DEBUG: z.coerce.boolean().default(false) },
+  { API_URL: z.string().url() },
   { adapter: 'vite', prefix: 'VITE_' }
 )
+
+env.API_URL
 ```
 
-You can also import and use the adapter directly for testing:
+**Deno.** `{ adapter: 'deno' }` reads `Deno.env`.
+
+**Anything else.** Pass the variables yourself with `source`. This is how you use envcase in Cloudflare Workers (pass the `env` binding), in tests, or with any other config source:
 
 ```ts
-import { viteAdapter } from 'envcase/adapters'
-
-// Inject a plain object instead of reading import.meta.env
-const result = viteAdapter({ VITE_API_URL: 'https://api.example.com' })
+export const env = defineEnv(schema, { source: workerEnv })
 ```
 
-### Deno
+The adapters are also exported from `envcase/adapters` (`nodeAdapter`, `viteAdapter`, `denoAdapter`). `viteAdapter` and `denoAdapter` accept an object to return instead of the real environment, which is useful in tests.
 
-Reads from `Deno.env.toObject()`. Use in Deno runtimes.
+## Errors
 
-```ts
-export const env = defineEnv(schema, { adapter: 'deno' })
-```
-
-For testing, inject a plain object:
-
-```ts
-import { denoAdapter } from 'envcase/adapters'
-
-const result = denoAdapter({ PORT: '8000', DATABASE_URL: 'postgres://...' })
-```
-
-### Custom source
-
-Pass any plain object as the env source. Useful for testing, edge runtimes, or non-standard environments:
-
-```ts
-export const env = defineEnv(schema, {
-  adapter: 'custom',
-  source: { PORT: '3000', DATABASE_URL: 'https://...' },
-})
-
-// source alone (without adapter: 'custom') is a shorthand:
-export const env = defineEnv(schema, {
-  source: { PORT: '3000', DATABASE_URL: 'https://...' },
-})
-```
-
-### Prefix stripping
-
-Strip a prefix from source keys before matching against your schema. Works with any adapter:
-
-```ts
-// NEXT_PUBLIC_ prefix (Next.js)
-export const clientEnv = defineEnv(
-  { APP_URL: z.string().url(), ENABLE_ANALYTICS: z.coerce.boolean().default(false) },
-  { prefix: 'NEXT_PUBLIC_' }
-)
-// Reads NEXT_PUBLIC_APP_URL → env.APP_URL
-// (in client components, also pass `source` — see the Next.js example below)
-
-// VITE_ prefix
-export const env = defineEnv(schema, { adapter: 'vite', prefix: 'VITE_' })
-
-// Custom prefix
-export const env = defineEnv(schema, { prefix: 'APP_', source: mySource })
-```
-
-### `onError` option
-
-Control what happens when validation fails:
-
-```ts
-// 'throw' (default) — crashes the process with a clear error
-defineEnv(schema, { onError: 'throw' })
-
-// 'warn' — logs the error to console.warn, returns partial result
-defineEnv(schema, { onError: 'warn' })
-
-// 'silent' — suppresses all output, returns partial result
-defineEnv(schema, { onError: 'silent' })
-```
-
-With `'warn'` and `'silent'`, invalid fields are left out of the result, so its type is `Partial<InferEnv<typeof schema>>`: every value may be `undefined`.
-
-> The default (`'throw'`) is strongly recommended. Silent failures in env config cause production bugs that are very hard to diagnose.
-
----
-
-## Error Messages
-
-When validation fails, `envcase` throws an `EnvCaseError` with a human-readable message that tells you exactly what to fix.
-
-### Missing variables
+Missing variables:
 
 ```
 [envcase] Environment validation failed:
@@ -322,7 +154,7 @@ When validation fails, `envcase` throws an `EnvCaseError` with a human-readable 
   Run `npx envcase generate` to auto-create a .env.example
 ```
 
-### Wrong type or value
+Invalid values:
 
 ```
 [envcase] Environment validation failed:
@@ -333,46 +165,33 @@ When validation fails, `envcase` throws an `EnvCaseError` with a human-readable 
   💡 Check your .env file and fix the values above.
 ```
 
-### Catching errors programmatically
+To handle the error yourself, catch `EnvCaseError`. Its `fields` property lists each problem as `{ key, message, kind, envHint }`, where `kind` is `'missing'` or `'invalid'`:
 
 ```ts
 import { defineEnv, EnvCaseError } from 'envcase'
 
 try {
-  const env = defineEnv(schema)
+  defineEnv(schema)
 } catch (err) {
   if (err instanceof EnvCaseError) {
-    // err.fields — array of { key, message, kind, envHint }
-    for (const field of err.fields) {
-      console.log(field.key, field.kind, field.message)
-    }
+    for (const field of err.fields) console.log(field.key, field.kind)
   }
 }
 ```
 
----
-
 ## CLI
 
-Three commands cover the full env workflow. No config file needed — point them at your schema. By default they read the schema from `src/env.ts`, the env file from `.env` and the example file from `.env.example`; override each with `--schema`, `--env`, `--output` or `--example`.
+The CLI reads the `schema` export from `src/env.ts` by default (change it with `--schema`). Every command exits with code 1 on failure, so you can use them in CI. Unknown options and missing option values are errors, so a typo like `--schem` fails instead of falling back to the default.
 
-### `npx envcase generate`
+If your `defineEnv` call uses `prefix`, pass the same value with `--prefix` to `generate` and `check`.
 
-Reads your schema and writes a `.env.example` file with type annotations and default values:
+### `envcase generate`
+
+Writes a `.env.example` from your schema:
 
 ```bash
-npx envcase generate
-npx envcase generate --schema src/env.ts --output .env.example
-npx envcase generate --prefix VITE_   # writes VITE_API_URL= for schema key API_URL
+npx envcase generate [--schema src/env.ts] [--output .env.example] [--prefix VITE_]
 ```
-
-If your `defineEnv()` call uses `prefix` (e.g. `'VITE_'` or `'NEXT_PUBLIC_'`), pass the same value with `--prefix` to `generate` and `check` so they use the variable names from your `.env` file.
-
-```
-[envcase] ✅ Generated .env.example
-```
-
-Generated `.env.example`:
 
 ```
 DATABASE_URL=  # string (url) — required
@@ -382,35 +201,31 @@ SENTRY_DSN=  # string (url) — optional
 ENABLE_CACHE=false  # boolean — default: false
 ```
 
-Default values that would be misread unquoted (leading/trailing spaces, a leading `#`, or ` #`) are written in quotes, so copying `.env.example` to `.env` keeps them intact.
+Defaults that would read back differently unquoted (surrounding spaces, a leading `#`, or ` #`) are written in quotes, so you can copy the file to `.env` as it is.
 
-### `npx envcase check`
+### `envcase check`
 
-Validates your `.env` file against your schema without starting the app. Exits 0 on success, 1 on failure. If the file passed with `--env` doesn't exist, it fails; if there is no `.env` at the default path, it warns and checks against an empty environment (only defaults apply).
+Validates a `.env` file against your schema without starting the app:
 
 ```bash
-npx envcase check
-npx envcase check --schema src/env.ts --env .env
-npx envcase check --schema src/env.ts --env .env --prefix VITE_
+npx envcase check [--schema src/env.ts] [--env .env] [--prefix VITE_]
 ```
 
 ```
-[envcase] ✅ All environment variables are valid.
-
-# or on failure:
 [envcase] ❌ Validation failed:
   NODE_ENV → Expected "development" | "staging" | "production", got "prod"
 
   💡 Fix the values above in your .env file, then run `npx envcase check` again.
 ```
 
-### `npx envcase diff`
+If the file given with `--env` doesn't exist, the command fails. If there is no `.env` at the default path, it prints a warning and checks an empty environment, where only defaults apply.
 
-Compares your `.env` against `.env.example` and reports what's missing. Exits 1 if a **required** variable is missing, 0 otherwise (missing optional or defaulted variables are reported but don't fail CI). If `.env.example` doesn't exist, it fails with a hint to run `envcase generate`.
+### `envcase diff`
+
+Lists the variables in `.env.example` that are missing from `.env`:
 
 ```bash
-npx envcase diff
-npx envcase diff --example .env.example --env .env
+npx envcase diff [--example .env.example] [--env .env]
 ```
 
 ```
@@ -420,130 +235,51 @@ npx envcase diff --example .env.example --env .env
   + ENABLE_CACHE  (has default: false)
 
   Run `npx envcase check` to validate current values.
-
-# or when everything is present:
-[envcase] ✅ Your .env matches .env.example — nothing missing.
 ```
 
-Unknown options, options without a value and stray arguments are errors in every command, so a typo like `--schem` fails loudly instead of silently using the default path.
+It exits with code 1 only when a required variable is missing, and fails if `.env.example` doesn't exist.
 
-### Schema file requirements
+### Schema files
 
-The CLI imports your schema file and looks for a named `schema` export. Export it alongside `env`:
+TypeScript schema files load natively on Node 22.18 and newer. On older versions, install [`jiti`](https://github.com/unjs/jiti) as a dev dependency (envcase uses it automatically) or point `--schema` at a `.js` file.
 
-```ts
-// src/env.ts
-export const schema = {          // ← CLI reads this
-  PORT: z.coerce.number().default(3000),
-  DATABASE_URL: z.string().url(),
-}
+While the CLI loads your schema file, `defineEnv` doesn't throw, so the file can call `defineEnv(schema)` at the top level as usual.
 
-export const env = defineEnv(schema)  // ← app uses this
-```
-
-**TypeScript schema files** load natively on Node 22.18+ (built-in type stripping). On older Node versions (20.x, or 22 before 22.18), install [`jiti`](https://github.com/unjs/jiti) as a dev dependency and envcase uses it automatically, or point `--schema` at a `.js`/`.mjs` file.
-
-The `.env` parser understands `export KEY=value`, quoted values, and inline comments (`KEY=value  # comment`), so a generated `.env.example` can be copied straight to `.env`.
-
----
-
-## Testing
-
-Pass a `source` object to isolate your tests from real environment variables:
-
-```ts
-import { defineEnv } from 'envcase'
-
-const testEnv = defineEnv(schema, {
-  source: {
-    DATABASE_URL: 'postgres://localhost/test',
-    PORT: '5433',
-    NODE_ENV: 'development',
-  },
-})
-```
-
-For adapter-specific testing, inject a plain object directly into the adapter:
-
-```ts
-import { viteAdapter, denoAdapter } from 'envcase/adapters'
-
-// Test viteAdapter without import.meta.env
-const viteResult = viteAdapter({ VITE_API_URL: 'https://api.example.com' })
-
-// Test denoAdapter without a Deno runtime
-const denoResult = denoAdapter({ PORT: '8000' })
-```
-
----
+The `.env` parser supports `export KEY=value`, single and double quotes, and inline comments after ` #`.
 
 ## Examples
 
-| Example                                                | Adapter                                             | Notes                                        |
-| ------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------- |
-| [`examples/node-express`](../../examples/node-express) | `node`                                              | Express app, `process.env`                   |
-| [`examples/vite-react`](../../examples/vite-react)     | `vite` + `prefix: 'VITE_'`                          | React SPA                                    |
-| [`examples/vue`](../../examples/vue)                   | `vite` + `prefix: 'VITE_'`                          | Vue 3 SPA                                    |
-| [`examples/svelte`](../../examples/svelte)             | `vite` + `prefix: 'VITE_'`                          | Svelte SPA                                   |
-| [`examples/nextjs`](../../examples/nextjs)             | `node` (server) + `prefix: 'NEXT_PUBLIC_'` (client) | App Router, split server/client env          |
-| [`examples/vanilla-js`](../../examples/vanilla-js)     | `node`                                              | Plain JS, no bundler, `node --env-file=.env` |
+Each example in the repository is a small working app:
 
-### Node.js / Express
+| Example                                                | Setup                                                    |
+| ------------------------------------------------------ | -------------------------------------------------------- |
+| [`examples/node-express`](../../examples/node-express) | Express, `process.env`                                   |
+| [`examples/vanilla-js`](../../examples/vanilla-js)     | Plain JavaScript, `node --env-file=.env`                 |
+| [`examples/vite-react`](../../examples/vite-react)     | Vite + React, `prefix: 'VITE_'`                          |
+| [`examples/vue`](../../examples/vue)                   | Vite + Vue 3, `prefix: 'VITE_'`                          |
+| [`examples/svelte`](../../examples/svelte)             | Vite + Svelte, `prefix: 'VITE_'`                         |
+| [`examples/nextjs`](../../examples/nextjs)             | Next.js App Router, separate server and client variables |
+
+### Next.js
+
+Next.js only inlines literal `process.env.NEXT_PUBLIC_*` references into the browser bundle, so the client env lists each public variable in `source`:
 
 ```ts
-// src/env.ts
-export const schema = {
+// src/env/server.ts (server only)
+export const serverEnv = defineEnv({
   DATABASE_URL: z.string().url(),
-  PORT: z.coerce.number().default(3000),
-  NODE_ENV: z.enum(['development', 'staging', 'production']),
-}
-export const env = defineEnv(schema)
-```
-
-### Vite (React / Vue / Svelte)
-
-```ts
-// src/env.ts — VITE_ prefix in .env, clean keys in code
-export const schema = {
-  API_URL: z.string().url(),
-  ENABLE_ANALYTICS: z.coerce.boolean().default(false),
-}
-export const env = defineEnv(schema, { adapter: 'vite', prefix: 'VITE_' })
-```
-
-### Next.js (App Router)
-
-```ts
-// src/env/server.ts — private, server-only
-export const schema = { DATABASE_URL: z.string().url(), API_SECRET: z.string().min(32) }
-export const serverEnv = defineEnv(schema)
-
-// src/env/client.ts — public, safe in browser
-export const schema = { APP_URL: z.string().url(), ENABLE_ANALYTICS: z.coerce.boolean().default(false) }
-export const clientEnv = defineEnv(schema, {
-  prefix: 'NEXT_PUBLIC_',
-  // Next.js inlines only literal `process.env.NEXT_PUBLIC_*` references into the
-  // browser bundle, so list each public variable explicitly:
-  source: {
-    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
-    NEXT_PUBLIC_ENABLE_ANALYTICS: process.env.NEXT_PUBLIC_ENABLE_ANALYTICS,
-  },
+  API_SECRET:   z.string().min(32),
 })
+
+// src/env/client.ts (safe in the browser)
+export const clientEnv = defineEnv(
+  { APP_URL: z.string().url() },
+  {
+    prefix: 'NEXT_PUBLIC_',
+    source: { NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL },
+  }
+)
 ```
-
----
-
-## Why envcase?
-
-- **Zod-native** — use the same schema library you already know
-- **Type-safe** — fully inferred types, no manual typing needed
-- **Fail fast** — crashes at startup with a clear error, not buried in runtime
-- **Runtime adapters** — works with Node.js, Vite, and Deno out of the box
-- **CLI tooling** — `generate`, `check`, `diff` for team workflows
-- **Framework-agnostic** — Express, Fastify, Next.js, SvelteKit, anything
-- **Well tested** — 100% test coverage on the core, enforced in CI; tests run on Node 20, 22 and 24
-
----
 
 ## License
 
