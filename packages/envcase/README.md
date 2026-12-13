@@ -159,9 +159,10 @@ All environment variables are strings at runtime. `envcase` uses Zod's coercion 
 | `z.coerce.boolean()` | `"0"` | `false` |
 | `z.coerce.boolean()` | `"yes"` / `"on"` | `true` |
 | `z.coerce.boolean()` | `"no"` / `"off"` | `false` |
+| `z.coerce.boolean()` | `"maybe"` | ❌ validation error |
 | `z.coerce.number().default(3000)` | `""` (empty) | `3000` |
 
-> **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `false`/`0`/`no`/`off` become `false` and `true`/`1`/`yes`/`on` become `true` (case-insensitive).
+> **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `false`/`0`/`no`/`off` become `false` and `true`/`1`/`yes`/`on` become `true` (case-insensitive). Any other value (e.g. `"maybe"`) is a validation error instead of silently becoming `true`.
 >
 > Empty values are treated as missing by default, so `PORT=` falls back to the default instead of becoming `0`. Pass `emptyStringAsUndefined: false` to keep empty strings.
 

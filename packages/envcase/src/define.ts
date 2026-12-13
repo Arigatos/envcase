@@ -28,15 +28,15 @@ function isCoerceBoolean(validator: z.ZodTypeAny): boolean {
 }
 
 /**
- * Convert env-style boolean strings (case-insensitive) before Zod coercion.
- * true/1/yes/on → true, false/0/no/off → false. Anything else is passed through.
+ * Convert an env-style boolean string (case-insensitive) before Zod coercion:
+ * true/1/yes/on → true, false/0/no/off → false. Returns `null` for any other
+ * string, since Zod's `Boolean()` coercion would silently turn it into `true`.
  */
-function preprocessBoolean(value: string | undefined): boolean | string | undefined {
-  if (value === undefined) return undefined
+function parseEnvBoolean(value: string): boolean | null {
   const normalized = value.trim().toLowerCase()
   if (FALSE_STRINGS.has(normalized)) return false
   if (TRUE_STRINGS.has(normalized)) return true
-  return value
+  return null
 }
 
 /**
@@ -164,7 +164,19 @@ export function defineEnv<
     let value = raw[prefix ? `${prefix}${key}` : key]
     if (emptyStringAsUndefined && value === '') value = undefined
 
-    const input = isCoerceBoolean(validator) ? preprocessBoolean(value) : value
+    let input: unknown = value
+    if (value !== undefined && isCoerceBoolean(validator)) {
+      input = parseEnvBoolean(value)
+      if (input === null) {
+        fieldErrors.push({
+          key,
+          message: `Expected boolean (true/false, 1/0, yes/no, on/off), got "${value}"`,
+          kind: 'invalid',
+        })
+        continue
+      }
+    }
+
     const result = validator.safeParse(input)
     if (result.success) {
       parsed[key] = result.data
