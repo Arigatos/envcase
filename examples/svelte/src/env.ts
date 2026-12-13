@@ -15,7 +15,7 @@ export const schema = {
   // App display name — defaults to 'My App'
   APP_TITLE: z.string().default('My App'),
 
-  // Feature flags — auto-coerced from "true"/"false"/"1"/"0"
+  // Feature flags — true/false, 1/0, yes/no, on/off (any other value is an error)
   ENABLE_ANALYTICS: z.coerce.boolean().default(false),
   ENABLE_DARK_MODE: z.coerce.boolean().default(false),
 }

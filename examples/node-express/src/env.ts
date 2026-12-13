@@ -18,7 +18,7 @@ export const schema = {
   // Optional error tracking DSN
   SENTRY_DSN: z.string().url().optional(),
 
-  // Feature flag — auto-coerced from "true"/"false"/"1"/"0"
+  // Feature flag — true/false, 1/0, yes/no, on/off (any other value is an error)
   ENABLE_CACHE: z.coerce.boolean().default(false),
 }
 

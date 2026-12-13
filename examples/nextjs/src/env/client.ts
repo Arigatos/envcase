@@ -20,7 +20,7 @@ export const schema = {
   // App display name
   APP_TITLE: z.string().default('My App'),
 
-  // Feature flags — auto-coerced from "true"/"false"/"1"/"0"
+  // Feature flags — true/false, 1/0, yes/no, on/off (any other value is an error)
   ENABLE_ANALYTICS: z.coerce.boolean().default(false),
 }
 
@@ -34,4 +34,12 @@ export const schema = {
  */
 export const clientEnv = defineEnv(schema, {
   prefix: 'NEXT_PUBLIC_',
+  // Next.js only inlines literal `process.env.NEXT_PUBLIC_*` references into the
+  // browser bundle; `process.env` itself is empty there. List each variable
+  // explicitly so the values exist on the client as well as on the server.
+  source: {
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_APP_TITLE: process.env.NEXT_PUBLIC_APP_TITLE,
+    NEXT_PUBLIC_ENABLE_ANALYTICS: process.env.NEXT_PUBLIC_ENABLE_ANALYTICS,
+  },
 })
