@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { z as z3 } from 'zod'
-import { z as z4 } from 'zod/v4'
+import { z as z3 } from 'zod/v3'
+import { z as z4 } from 'zod'
 import { defineEnv } from '../src/index.js'
 import { EnvCaseError } from '../src/errors.js'
 import { nodeAdapter } from '../src/adapters/node.js'

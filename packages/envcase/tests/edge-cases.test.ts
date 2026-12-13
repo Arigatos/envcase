@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { z as z3 } from 'zod'
-import { z as z4 } from 'zod/v4'
+import { z as z3 } from 'zod/v3'
+import { z as z4 } from 'zod'
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'

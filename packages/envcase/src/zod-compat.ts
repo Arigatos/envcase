@@ -9,7 +9,7 @@ export type ZodDef = Record<string, unknown>
 
 /** Returns the raw `_def` object of a Zod schema. */
 export function getDef(validator: z.ZodTypeAny): ZodDef {
-  return validator._def as ZodDef
+  return validator._def as unknown as ZodDef
 }
 
 /**

@@ -1,5 +1,5 @@
 import { readFile } from 'node:fs/promises'
-import { z } from 'zod'
+import type { z } from 'zod'
 import { defineEnv } from '../define.js'
 import { EnvCaseError, type FieldError } from '../errors.js'
 
