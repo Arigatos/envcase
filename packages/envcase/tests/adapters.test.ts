@@ -43,9 +43,9 @@ describe('viteAdapter', () => {
     // Passing undefined triggers the default param (real import.meta.env in vitest).
     // Passing null bypasses the default and hits the guard — simulating a runtime
     // where import.meta.env is absent (e.g. plain Node.js ESM).
-    expect(() =>
-      viteAdapter(null as unknown as Record<string, string | undefined>)
-    ).toThrow('[envcase] viteAdapter() requires import.meta.env')
+    expect(() => viteAdapter(null as unknown as Record<string, string | undefined>)).toThrow(
+      '[envcase] viteAdapter() requires import.meta.env'
+    )
   })
 
   it('does NOT read from process.env (reads from import.meta.env / injected env)', () => {
@@ -81,9 +81,9 @@ describe('defineEnv — adapter: "vite"', () => {
     // in vitest's ESM module isolation model.  If defineEnv fell back to
     // nodeAdapter it would find the value; using viteAdapter it must not.
     process.env.ONLY_PROCESS_KEY = 'process-value'
-    expect(() =>
-      defineEnv({ ONLY_PROCESS_KEY: z.string() }, { adapter: 'vite' })
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ ONLY_PROCESS_KEY: z.string() }, { adapter: 'vite' })).toThrow(
+      EnvCaseError
+    )
   })
 
   it('throws EnvCaseError with correct field metadata when a required var is absent', () => {
@@ -164,9 +164,9 @@ describe('denoAdapter', () => {
   })
 
   it('throws when null is passed (simulates absent Deno.env)', () => {
-    expect(() =>
-      denoAdapter(null as unknown as Record<string, string | undefined>)
-    ).toThrow('[envcase]')
+    expect(() => denoAdapter(null as unknown as Record<string, string | undefined>)).toThrow(
+      '[envcase]'
+    )
   })
 })
 
@@ -217,9 +217,9 @@ describe('defineEnv — deno-style source with prefix', () => {
   })
 
   it('throws EnvCaseError when a required Deno-style var is missing', () => {
-    expect(() =>
-      defineEnv({ DATABASE_URL: z.string().url() }, { source: {} })
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ DATABASE_URL: z.string().url() }, { source: {} })).toThrow(
+      EnvCaseError
+    )
   })
 })
 
@@ -227,19 +227,13 @@ describe('defineEnv — deno-style source with prefix', () => {
 
 describe('defineEnv — custom source', () => {
   it('validates against a plain object source', () => {
-    const env = defineEnv(
-      { API_KEY: z.string().min(1) },
-      { source: { API_KEY: 'secret123' } }
-    )
+    const env = defineEnv({ API_KEY: z.string().min(1) }, { source: { API_KEY: 'secret123' } })
     expect(env.API_KEY).toBe('secret123')
   })
 
   it('custom source overrides process.env', () => {
     process.env.API_KEY = 'from-process-env'
-    const env = defineEnv(
-      { API_KEY: z.string() },
-      { source: { API_KEY: 'from-custom' } }
-    )
+    const env = defineEnv({ API_KEY: z.string() }, { source: { API_KEY: 'from-custom' } })
     expect(env.API_KEY).toBe('from-custom')
     delete process.env.API_KEY
   })
@@ -287,9 +281,7 @@ describe('defineEnv — auto-detect adapter', () => {
     // vitest injects import.meta.env → auto-detect picks viteAdapter.
     // A key only in process.env must NOT be found (viteAdapter reads import.meta.env).
     process.env.ONLY_PROCESS_AUTO = 'should-not-appear'
-    expect(() =>
-      defineEnv({ ONLY_PROCESS_AUTO: z.string() })
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ ONLY_PROCESS_AUTO: z.string() })).toThrow(EnvCaseError)
     delete process.env.ONLY_PROCESS_AUTO
   })
 

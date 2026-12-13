@@ -205,7 +205,15 @@ describe('runCli — prefixed schema with a runtime-only adapter', () => {
     const schemaPath = write('env.mjs', PREFIXED_SCHEMA_SOURCE)
     const outputPath = join(dir, 'out.example')
     expect(
-      await runCli(['generate', '--schema', schemaPath, '--output', outputPath, '--prefix', 'VITE_'])
+      await runCli([
+        'generate',
+        '--schema',
+        schemaPath,
+        '--output',
+        outputPath,
+        '--prefix',
+        'VITE_',
+      ])
     ).toBe(0)
     expect(readFileSync(outputPath, 'utf8')).toBe(
       'VITE_API_URL=  # string (url) — required\n' +
@@ -225,7 +233,9 @@ describe('runCli — prefixed schema with a runtime-only adapter', () => {
   it('check --prefix reports problems under the prefixed names', async () => {
     const schemaPath = write('env.mjs', PREFIXED_SCHEMA_SOURCE)
     const envPath = write('.env', 'API_URL=http://localhost:3000\nVITE_ENABLE_ANALYTICS=maybe\n')
-    expect(await runCli(['check', '--schema', schemaPath, '--env', envPath, '--prefix', 'VITE_'])).toBe(1)
+    expect(
+      await runCli(['check', '--schema', schemaPath, '--env', envPath, '--prefix', 'VITE_'])
+    ).toBe(1)
     expect(out()).toBe(
       '[envcase] ❌ Validation failed:\n' +
         '  VITE_API_URL → Required but missing\n' +

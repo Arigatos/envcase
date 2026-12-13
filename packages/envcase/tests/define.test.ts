@@ -16,27 +16,21 @@ describe('defineEnv — core validation', () => {
   })
 
   it('throws EnvCaseError on missing required var', () => {
-    expect(() =>
-      defineEnv({ DATABASE_URL: z.string().url() }, { source: {} })
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ DATABASE_URL: z.string().url() }, { source: {} })).toThrow(
+      EnvCaseError
+    )
   })
 
   it('throws EnvCaseError on invalid type', () => {
     expect(() =>
-      defineEnv(
-        { PORT: z.coerce.number().int().positive() },
-        { source: { PORT: 'not-a-number' } }
-      )
+      defineEnv({ PORT: z.coerce.number().int().positive() }, { source: { PORT: 'not-a-number' } })
     ).toThrow(EnvCaseError)
   })
 
   it('collects all failing fields into a single error', () => {
     let err!: EnvCaseError
     try {
-      defineEnv(
-        { A: z.string(), B: z.string(), C: z.string() },
-        { source: {} }
-      )
+      defineEnv({ A: z.string(), B: z.string(), C: z.string() }, { source: {} })
     } catch (e) {
       err = e as EnvCaseError
     }
@@ -45,18 +39,12 @@ describe('defineEnv — core validation', () => {
   })
 
   it('applies default values correctly', () => {
-    const env = defineEnv(
-      { PORT: z.coerce.number().default(3000) },
-      { source: {} }
-    )
+    const env = defineEnv({ PORT: z.coerce.number().default(3000) }, { source: {} })
     expect(env.PORT).toBe(3000)
   })
 
   it('handles optional fields without throwing', () => {
-    const env = defineEnv(
-      { SENTRY_DSN: z.string().url().optional() },
-      { source: {} }
-    )
+    const env = defineEnv({ SENTRY_DSN: z.string().url().optional() }, { source: {} })
     expect(env.SENTRY_DSN).toBeUndefined()
   })
 
@@ -90,18 +78,12 @@ describe('defineEnv — coercion', () => {
   })
 
   it('coerces booleans wrapped in .default()', () => {
-    const env = defineEnv(
-      { FLAG: z.coerce.boolean().default(false) },
-      { source: { FLAG: 'true' } }
-    )
+    const env = defineEnv({ FLAG: z.coerce.boolean().default(false) }, { source: { FLAG: 'true' } })
     expect(env.FLAG).toBe(true)
   })
 
   it('coerces booleans wrapped in .optional()', () => {
-    const env = defineEnv(
-      { FLAG: z.coerce.boolean().optional() },
-      { source: { FLAG: 'false' } }
-    )
+    const env = defineEnv({ FLAG: z.coerce.boolean().optional() }, { source: { FLAG: 'false' } })
     expect(env.FLAG).toBe(false)
   })
 })
@@ -110,16 +92,12 @@ describe('defineEnv — coercion', () => {
 
 describe('defineEnv — onError option', () => {
   it('throws by default when validation fails', () => {
-    expect(() =>
-      defineEnv({ X: z.string() }, { source: {} })
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ X: z.string() }, { source: {} })).toThrow(EnvCaseError)
   })
 
   it('onError: warn — logs the error message but does not throw', () => {
     const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(() =>
-      defineEnv({ X: z.string() }, { source: {}, onError: 'warn' })
-    ).not.toThrow()
+    expect(() => defineEnv({ X: z.string() }, { source: {}, onError: 'warn' })).not.toThrow()
     expect(spy).toHaveBeenCalledOnce()
     expect(spy.mock.calls[0][0]).toContain('[envcase]')
     spy.mockRestore()
@@ -137,9 +115,7 @@ describe('defineEnv — onError option', () => {
 
   it('onError: silent — does not throw and does not log', () => {
     const spy = vi.spyOn(console, 'warn').mockImplementation(() => {})
-    expect(() =>
-      defineEnv({ X: z.string() }, { source: {}, onError: 'silent' })
-    ).not.toThrow()
+    expect(() => defineEnv({ X: z.string() }, { source: {}, onError: 'silent' })).not.toThrow()
     expect(spy).not.toHaveBeenCalled()
     spy.mockRestore()
   })
@@ -158,12 +134,9 @@ describe('defineEnv — prefix option', () => {
   })
 
   it('does not find prefixed keys when prefix is not set', () => {
-    expect(() =>
-      defineEnv(
-        { PORT: z.coerce.number() },
-        { source: { VITE_PORT: '4000' } }
-      )
-    ).toThrow(EnvCaseError)
+    expect(() => defineEnv({ PORT: z.coerce.number() }, { source: { VITE_PORT: '4000' } })).toThrow(
+      EnvCaseError
+    )
   })
 
   it('strips prefix from process.env keys when adapter is "node"', () => {
@@ -179,10 +152,7 @@ describe('defineEnv — prefix option', () => {
   it('error field keys use schema key names, not the prefixed source key names', () => {
     let err!: EnvCaseError
     try {
-      defineEnv(
-        { PORT: z.coerce.number(), HOST: z.string() },
-        { source: {}, prefix: 'VITE_' }
-      )
+      defineEnv({ PORT: z.coerce.number(), HOST: z.string() }, { source: {}, prefix: 'VITE_' })
     } catch (e) {
       err = e as EnvCaseError
     }
@@ -192,10 +162,7 @@ describe('defineEnv — prefix option', () => {
   })
 
   it('empty-string prefix is treated as no prefix', () => {
-    const env = defineEnv(
-      { API_KEY: z.string() },
-      { source: { API_KEY: 'secret' }, prefix: '' }
-    )
+    const env = defineEnv({ API_KEY: z.string() }, { source: { API_KEY: 'secret' }, prefix: '' })
     expect(env.API_KEY).toBe('secret')
   })
 
@@ -214,10 +181,7 @@ describe('defineEnv — prefix option', () => {
 describe('defineEnv — adapter option', () => {
   it('adapter: "node" reads from process.env', () => {
     process.env.ENVCASE_NODE_ADAPTER_TEST = '7777'
-    const env = defineEnv(
-      { ENVCASE_NODE_ADAPTER_TEST: z.coerce.number() },
-      { adapter: 'node' }
-    )
+    const env = defineEnv({ ENVCASE_NODE_ADAPTER_TEST: z.coerce.number() }, { adapter: 'node' })
     expect(env.ENVCASE_NODE_ADAPTER_TEST).toBe(7777)
     delete process.env.ENVCASE_NODE_ADAPTER_TEST
   })
@@ -231,9 +195,9 @@ describe('defineEnv — adapter option', () => {
   })
 
   it('adapter: "custom" without source throws a configuration error', () => {
-    expect(() =>
-      defineEnv({ API_KEY: z.string() }, { adapter: 'custom' })
-    ).toThrowError(/source.*required|custom.*source/i)
+    expect(() => defineEnv({ API_KEY: z.string() }, { adapter: 'custom' })).toThrowError(
+      /source.*required|custom.*source/i
+    )
   })
 })
 
@@ -274,10 +238,7 @@ describe('defineEnv — EnvCaseError.fields integration', () => {
   it('field.envHint contains pipe-separated enum options for a missing z.enum var', () => {
     let err!: EnvCaseError
     try {
-      defineEnv(
-        { NODE_ENV: z.enum(['development', 'staging', 'production']) },
-        { source: {} }
-      )
+      defineEnv({ NODE_ENV: z.enum(['development', 'staging', 'production']) }, { source: {} })
     } catch (e) {
       err = e as EnvCaseError
     }

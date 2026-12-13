@@ -4,9 +4,7 @@ import { parseEnvFile } from './check.js'
 // ── Types ─────────────────────────────────────────────────────────────────
 
 export type EntryStatus =
-  | { kind: 'required' }
-  | { kind: 'optional' }
-  | { kind: 'default'; value: string }
+  { kind: 'required' } | { kind: 'optional' } | { kind: 'default'; value: string }
 
 export interface ExampleEntry {
   key: string
@@ -87,10 +85,7 @@ export function formatDiffResult(result: DiffResult): string {
 
   const n = result.missing.length
   const noun = n === 1 ? 'variable' : 'variables'
-  const lines: string[] = [
-    `[envcase] ⚠️  Your .env is missing ${n} ${noun} from .env.example:`,
-    '',
-  ]
+  const lines: string[] = [`[envcase] ⚠️  Your .env is missing ${n} ${noun} from .env.example:`, '']
 
   for (const { key, status } of result.missing) {
     let annotation: string

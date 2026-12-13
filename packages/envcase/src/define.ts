@@ -83,7 +83,10 @@ function humanizeIssue(issue: z.ZodIssue, rawValue: unknown): string {
   }
   // v3: invalid_enum_value + options, v4: invalid_value + values
   const options = (i['options'] ?? i['values']) as unknown[] | undefined
-  if ((i['code'] === 'invalid_enum_value' || i['code'] === 'invalid_value') && Array.isArray(options)) {
+  if (
+    (i['code'] === 'invalid_enum_value' || i['code'] === 'invalid_value') &&
+    Array.isArray(options)
+  ) {
     return `Expected ${options.map((o) => `"${String(o)}"`).join(' | ')}, got "${String(rawValue)}"`
   }
   return issue.message

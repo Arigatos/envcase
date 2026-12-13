@@ -167,10 +167,7 @@ describe('EnvCaseError — wrong-type format', () => {
   it('matches the spec output exactly', () => {
     const err = new EnvCaseError([
       invalidField('PORT', 'Expected number, got "not-a-number"'),
-      invalidField(
-        'NODE_ENV',
-        'Expected "development" | "staging" | "production", got "prod"'
-      ),
+      invalidField('NODE_ENV', 'Expected "development" | "staging" | "production", got "prod"'),
     ])
     expect(err.message).toBe(SPEC_OUTPUT)
   })

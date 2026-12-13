@@ -128,13 +128,13 @@ defineEnv({
 
 #### `options`
 
-| Option | Type | Default | Description |
-|--------|------|---------|-------------|
-| `adapter` | `'node' \| 'vite' \| 'deno' \| 'custom'` | auto-detect | Which env source to use |
-| `source` | `Record<string, string \| undefined>` | — | Custom env object. Use with `adapter: 'custom'` or alone as a shorthand |
-| `prefix` | `string` | — | Strip a prefix from source keys before matching schema (e.g. `'VITE_'`, `'NEXT_PUBLIC_'`) |
-| `onError` | `'throw' \| 'warn' \| 'silent'` | `'throw'` | Behaviour when validation fails. With `'warn'`/`'silent'` the result is typed as `Partial` |
-| `emptyStringAsUndefined` | `boolean` | `true` | Treat empty values (`PORT=`) as missing, so defaults apply and required vars are reported as missing |
+| Option                   | Type                                     | Default     | Description                                                                                          |
+| ------------------------ | ---------------------------------------- | ----------- | ---------------------------------------------------------------------------------------------------- |
+| `adapter`                | `'node' \| 'vite' \| 'deno' \| 'custom'` | auto-detect | Which env source to use                                                                              |
+| `source`                 | `Record<string, string \| undefined>`    | —           | Custom env object. Use with `adapter: 'custom'` or alone as a shorthand                              |
+| `prefix`                 | `string`                                 | —           | Strip a prefix from source keys before matching schema (e.g. `'VITE_'`, `'NEXT_PUBLIC_'`)            |
+| `onError`                | `'throw' \| 'warn' \| 'silent'`          | `'throw'`   | Behaviour when validation fails. With `'warn'`/`'silent'` the result is typed as `Partial`           |
+| `emptyStringAsUndefined` | `boolean`                                | `true`      | Treat empty values (`PORT=`) as missing, so defaults apply and required vars are reported as missing |
 
 #### Type inference
 
@@ -158,17 +158,17 @@ type MyEnv = InferEnv<typeof schema>
 
 All environment variables are strings at runtime. `envcase` uses Zod's coercion — with one important fix for booleans:
 
-| Schema | Input string | Output |
-|--------|-------------|--------|
-| `z.coerce.number()` | `"3000"` | `3000` |
-| `z.coerce.boolean()` | `"true"` | `true` |
-| `z.coerce.boolean()` | `"1"` | `true` |
-| `z.coerce.boolean()` | `"false"` | `false` |
-| `z.coerce.boolean()` | `"0"` | `false` |
-| `z.coerce.boolean()` | `"yes"` / `"on"` | `true` |
-| `z.coerce.boolean()` | `"no"` / `"off"` | `false` |
-| `z.coerce.boolean()` | `"maybe"` | ❌ validation error |
-| `z.coerce.number().default(3000)` | `""` (empty) | `3000` |
+| Schema                            | Input string     | Output              |
+| --------------------------------- | ---------------- | ------------------- |
+| `z.coerce.number()`               | `"3000"`         | `3000`              |
+| `z.coerce.boolean()`              | `"true"`         | `true`              |
+| `z.coerce.boolean()`              | `"1"`            | `true`              |
+| `z.coerce.boolean()`              | `"false"`        | `false`             |
+| `z.coerce.boolean()`              | `"0"`            | `false`             |
+| `z.coerce.boolean()`              | `"yes"` / `"on"` | `true`              |
+| `z.coerce.boolean()`              | `"no"` / `"off"` | `false`             |
+| `z.coerce.boolean()`              | `"maybe"`        | ❌ validation error |
+| `z.coerce.number().default(3000)` | `""` (empty)     | `3000`              |
 
 > **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `false`/`0`/`no`/`off` become `false` and `true`/`1`/`yes`/`on` become `true` (case-insensitive). Any other value (e.g. `"maybe"`) is a validation error instead of silently becoming `true`.
 >
@@ -373,6 +373,7 @@ If your `defineEnv()` call uses `prefix` (e.g. `'VITE_'` or `'NEXT_PUBLIC_'`), p
 ```
 
 Generated `.env.example`:
+
 ```
 DATABASE_URL=  # string (url) — required
 PORT=3000  # number — default: 3000
@@ -472,14 +473,14 @@ const denoResult = denoAdapter({ PORT: '8000' })
 
 ## Examples
 
-| Example | Adapter | Notes |
-|---------|---------|-------|
-| [`examples/node-express`](../../examples/node-express) | `node` | Express app, `process.env` |
-| [`examples/vite-react`](../../examples/vite-react) | `vite` + `prefix: 'VITE_'` | React SPA |
-| [`examples/vue`](../../examples/vue) | `vite` + `prefix: 'VITE_'` | Vue 3 SPA |
-| [`examples/svelte`](../../examples/svelte) | `vite` + `prefix: 'VITE_'` | Svelte SPA |
-| [`examples/nextjs`](../../examples/nextjs) | `node` (server) + `prefix: 'NEXT_PUBLIC_'` (client) | App Router, split server/client env |
-| [`examples/vanilla-js`](../../examples/vanilla-js) | `node` | Plain JS, no bundler, `node --env-file=.env` |
+| Example                                                | Adapter                                             | Notes                                        |
+| ------------------------------------------------------ | --------------------------------------------------- | -------------------------------------------- |
+| [`examples/node-express`](../../examples/node-express) | `node`                                              | Express app, `process.env`                   |
+| [`examples/vite-react`](../../examples/vite-react)     | `vite` + `prefix: 'VITE_'`                          | React SPA                                    |
+| [`examples/vue`](../../examples/vue)                   | `vite` + `prefix: 'VITE_'`                          | Vue 3 SPA                                    |
+| [`examples/svelte`](../../examples/svelte)             | `vite` + `prefix: 'VITE_'`                          | Svelte SPA                                   |
+| [`examples/nextjs`](../../examples/nextjs)             | `node` (server) + `prefix: 'NEXT_PUBLIC_'` (client) | App Router, split server/client env          |
+| [`examples/vanilla-js`](../../examples/vanilla-js)     | `node`                                              | Plain JS, no bundler, `node --env-file=.env` |
 
 ### Node.js / Express
 

@@ -152,7 +152,9 @@ describe('defineEnv — onError result', () => {
     } finally {
       delete g[key]
     }
-    expect(() => defineEnv({ A: z3.string() }, { adapter: 'deno' })).toThrow(/requires a Deno runtime/)
+    expect(() => defineEnv({ A: z3.string() }, { adapter: 'deno' })).toThrow(
+      /requires a Deno runtime/
+    )
     expect(() => defineEnv({ A: z3.string() }, { adapter: 'custom' })).toThrow(/requires a source/)
   })
 })
@@ -197,7 +199,10 @@ describe('parseEnvFile — comments, quotes, export', () => {
   })
 
   it('a generated .env.example copied to .env passes check', () => {
-    const schema = { PORT: z3.coerce.number().default(3000), DEBUG: z3.coerce.boolean().default(false) }
+    const schema = {
+      PORT: z3.coerce.number().default(3000),
+      DEBUG: z3.coerce.boolean().default(false),
+    }
     const source = parseEnvFile(generateContent(schema))
     expect(checkEnv(schema, source)).toEqual({ valid: true, fields: [] })
   })
@@ -231,17 +236,22 @@ describe.each([
   ['zod v3', z3 as unknown as typeof z3],
   ['zod v4', z4 as unknown as typeof z3],
 ])('defineEnv — invalid booleans (%s)', (_name, z) => {
-  it.each(['maybe', 'tru', 'enabled', '2'])('rejects "%s" instead of coercing it to true', (val) => {
-    const err = catchEnvError(() => defineEnv({ FLAG: z.coerce.boolean() }, { source: { FLAG: val } }))
-    expect(err.fields).toEqual([
-      {
-        key: 'FLAG',
-        kind: 'invalid',
-        message: `Expected boolean (true/false, 1/0, yes/no, on/off), got "${val}"`,
-      },
-    ])
-    expect(err.message).toContain('💡 Check your .env file and fix the values above.')
-  })
+  it.each(['maybe', 'tru', 'enabled', '2'])(
+    'rejects "%s" instead of coercing it to true',
+    (val) => {
+      const err = catchEnvError(() =>
+        defineEnv({ FLAG: z.coerce.boolean() }, { source: { FLAG: val } })
+      )
+      expect(err.fields).toEqual([
+        {
+          key: 'FLAG',
+          kind: 'invalid',
+          message: `Expected boolean (true/false, 1/0, yes/no, on/off), got "${val}"`,
+        },
+      ])
+      expect(err.message).toContain('💡 Check your .env file and fix the values above.')
+    }
+  )
 
   it('rejects invalid values even when the field has a default or is optional', () => {
     const err = catchEnvError(() =>

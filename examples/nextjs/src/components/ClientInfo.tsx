@@ -12,7 +12,10 @@ export default function ClientInfo() {
       <table style={{ borderCollapse: 'collapse', width: '100%' }}>
         <tbody>
           <Row label="APP_URL" value={clientEnv.APP_URL} />
-          <Row label="ENABLE_ANALYTICS" value={clientEnv.ENABLE_ANALYTICS ? 'enabled' : 'disabled'} />
+          <Row
+            label="ENABLE_ANALYTICS"
+            value={clientEnv.ENABLE_ANALYTICS ? 'enabled' : 'disabled'}
+          />
         </tbody>
       </table>
       <p style={{ fontSize: '0.8rem', color: '#888' }}>

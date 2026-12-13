@@ -2,7 +2,14 @@ import { env } from './env.js'
 
 export default function App() {
   return (
-    <main style={{ fontFamily: 'system-ui, sans-serif', maxWidth: 600, margin: '2rem auto', padding: '0 1rem' }}>
+    <main
+      style={{
+        fontFamily: 'system-ui, sans-serif',
+        maxWidth: 600,
+        margin: '2rem auto',
+        padding: '0 1rem',
+      }}
+    >
       <h1>{env.APP_TITLE}</h1>
 
       <section>
@@ -19,7 +26,11 @@ export default function App() {
       <section style={{ marginTop: '2rem' }}>
         <h2>Try it</h2>
         <button
-          onClick={() => fetch(env.API_URL + '/health').then(r => r.json()).then(console.log)}
+          onClick={() =>
+            fetch(env.API_URL + '/health')
+              .then((r) => r.json())
+              .then(console.log)
+          }
           style={{ padding: '0.5rem 1rem', cursor: 'pointer' }}
         >
           Ping {env.API_URL}/health

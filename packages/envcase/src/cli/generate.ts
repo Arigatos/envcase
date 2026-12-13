@@ -39,8 +39,7 @@ function isUrlString(validator: z.ZodTypeAny, def: ZodDef): boolean {
   if (
     checks.some((c) => {
       const zodDef = (c['_zod'] as Record<string, unknown> | undefined)?.['def'] as
-        | Record<string, unknown>
-        | undefined
+        Record<string, unknown> | undefined
       return zodDef?.['check'] === 'string_format' && zodDef?.['format'] === 'url'
     })
   )

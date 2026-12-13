@@ -9,22 +9,22 @@ This monorepo contains the `envcase` package and its example apps.
 
 ## Package
 
-| Package | Version | Description |
-|---------|---------|-------------|
-| [`envcase`](./packages/envcase) | 0.3.2 | Core library — published to npm |
+| Package                         | Version | Description                     |
+| ------------------------------- | ------- | ------------------------------- |
+| [`envcase`](./packages/envcase) | 0.3.2   | Core library — published to npm |
 
 Full documentation and API reference: [packages/envcase/README.md](./packages/envcase/README.md)
 
 ## Examples
 
-| Example | Adapter | Notes |
-|---------|---------|-------|
-| [`node-express`](./examples/node-express) | `node` | Express app |
-| [`vite-react`](./examples/vite-react) | `vite` + `VITE_` prefix | React SPA |
-| [`vue`](./examples/vue) | `vite` + `VITE_` prefix | Vue 3 SPA |
-| [`svelte`](./examples/svelte) | `vite` + `VITE_` prefix | Svelte SPA |
-| [`nextjs`](./examples/nextjs) | `node` + `NEXT_PUBLIC_` prefix | App Router, split server/client env |
-| [`vanilla-js`](./examples/vanilla-js) | `node` | Plain JS, no bundler |
+| Example                                   | Adapter                        | Notes                               |
+| ----------------------------------------- | ------------------------------ | ----------------------------------- |
+| [`node-express`](./examples/node-express) | `node`                         | Express app                         |
+| [`vite-react`](./examples/vite-react)     | `vite` + `VITE_` prefix        | React SPA                           |
+| [`vue`](./examples/vue)                   | `vite` + `VITE_` prefix        | Vue 3 SPA                           |
+| [`svelte`](./examples/svelte)             | `vite` + `VITE_` prefix        | Svelte SPA                          |
+| [`nextjs`](./examples/nextjs)             | `node` + `NEXT_PUBLIC_` prefix | App Router, split server/client env |
+| [`vanilla-js`](./examples/vanilla-js)     | `node`                         | Plain JS, no bundler                |
 
 ## Requirements
 
@@ -72,6 +72,7 @@ Then:
    ```
 
    You can also approve on npmjs.com → envcase → Staged Packages. If approval returns `409`, npm's automated review hasn't finished yet: retry after a few minutes.
+
 4. **Publish the GitHub Release.** The workflow creates a draft release with generated notes; publish it once the npm version is live.
 
 Pre-release versions (anything with a `-`, e.g. `1.0.0-beta.1`) are published to the `next` dist-tag instead of `latest`, and their GitHub Release is marked as a pre-release.

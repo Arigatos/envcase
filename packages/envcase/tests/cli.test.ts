@@ -140,7 +140,10 @@ describe('generateContent — multiple fields', () => {
       SENTRY_DSN: z.string().url().optional(),
       ENABLE_CACHE: z.coerce.boolean().default(false),
     })
-    const lines = out.trim().split('\n').filter((l) => !l.startsWith('#') && l.trim() !== '')
+    const lines = out
+      .trim()
+      .split('\n')
+      .filter((l) => !l.startsWith('#') && l.trim() !== '')
     expect(lines).toHaveLength(5)
   })
 
@@ -295,10 +298,7 @@ describe('checkEnv — valid input', () => {
   })
 
   it('returns valid: true when vars with defaults are absent', () => {
-    const result = checkEnv(
-      { PORT: z.coerce.number().default(3000) },
-      {}
-    )
+    const result = checkEnv({ PORT: z.coerce.number().default(3000) }, {})
     expect(result.valid).toBe(true)
   })
 })
@@ -327,10 +327,7 @@ describe('checkEnv — invalid input', () => {
   })
 
   it('collects all failing fields', () => {
-    const result = checkEnv(
-      { A: z.string(), B: z.string(), C: z.string() },
-      {}
-    )
+    const result = checkEnv({ A: z.string(), B: z.string(), C: z.string() }, {})
     expect(result.fields).toHaveLength(3)
     expect(result.fields.map((f) => f.key)).toEqual(['A', 'B', 'C'])
   })
@@ -513,7 +510,12 @@ describe('parseExampleFile', () => {
     }
     const exampleContent = generateContent(schema)
     const entries = parseExampleFile(exampleContent)
-    expect(entries.map((e) => e.key)).toEqual(['DATABASE_URL', 'PORT', 'SENTRY_DSN', 'ENABLE_CACHE'])
+    expect(entries.map((e) => e.key)).toEqual([
+      'DATABASE_URL',
+      'PORT',
+      'SENTRY_DSN',
+      'ENABLE_CACHE',
+    ])
     expect(entries[0].status).toEqual({ kind: 'required' })
     expect(entries[1].status).toEqual({ kind: 'default', value: '3000' })
     expect(entries[2].status).toEqual({ kind: 'optional' })
@@ -665,7 +667,10 @@ describe('runDiff — file-based comparison', () => {
   it('returns empty missing when .env contains all .env.example keys', async () => {
     const examplePath = join(tmpdir(), `${Date.now()}.env.example`)
     const envPath = join(tmpdir(), `${Date.now()}.env`)
-    writeFileSync(examplePath, generateContent({ PORT: z.coerce.number().default(3000), HOST: z.string() }))
+    writeFileSync(
+      examplePath,
+      generateContent({ PORT: z.coerce.number().default(3000), HOST: z.string() })
+    )
     writeFileSync(envPath, 'PORT=3000\nHOST=localhost')
     const result = await runDiff({ examplePath, envPath })
     expect(result.missing).toHaveLength(0)

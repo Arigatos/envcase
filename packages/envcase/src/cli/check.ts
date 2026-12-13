@@ -22,7 +22,10 @@ export function parseEnvFile(content: string): Record<string, string | undefined
     if (!line || line.startsWith('#')) continue
     const eqIdx = line.indexOf('=')
     if (eqIdx === -1) continue
-    const key = line.slice(0, eqIdx).trim().replace(/^export\s+/, '')
+    const key = line
+      .slice(0, eqIdx)
+      .trim()
+      .replace(/^export\s+/, '')
     if (!key) continue
     result[key] = parseEnvValue(line.slice(eqIdx + 1))
   }
