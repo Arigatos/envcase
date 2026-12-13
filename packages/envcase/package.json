@@ -28,6 +28,17 @@
     "node"
   ],
   "type": "module",
+  "main": "./dist/index.cjs",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.cts",
+  "typesVersions": {
+    "*": {
+      "adapters": [
+        "./dist/adapters/index.d.cts"
+      ]
+    }
+  },
+  "sideEffects": false,
   "exports": {
     ".": {
       "import": "./dist/index.js",
