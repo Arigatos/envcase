@@ -20,7 +20,9 @@
     "test:coverage": "vitest run --coverage",
     "lint": "bun run --filter envcase lint",
     "typecheck": "bun run --filter envcase typecheck",
-    "release": "bun scripts/release.ts"
+    "release": "bun scripts/release.ts",
+    "format": "prettier --write .",
+    "format:check": "prettier --check ."
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

@@ -1,0 +1,13 @@
+# Build output and generated files
+**/dist/
+**/.next/
+**/coverage/
+**/node_modules/
+bun.lock
+**/next-env.d.ts
+
+# Local tooling (not part of the repo)
+CLAUDE.md
+.agents/
+last-session.txt
+skills-lock.json

@@ -32,6 +32,8 @@ jobs:
       - run: bun install --frozen-lockfile
       - run: bun run typecheck
       - run: bun run lint
+      - run: bun run format:check
+        if: matrix.node == 22
       - run: bun run build
       - run: bun run test
         if: matrix.node != 22

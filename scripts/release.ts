@@ -92,9 +92,16 @@ function main(): void {
   writeFileSync(PKG_PATH, pkgText.replace(versionLine, `"version": "${version}"`))
 
   // Keep the version column in the root README's package table in sync
+  // (the table is Prettier-aligned, so match any padding, then re-run Prettier to realign)
   const readme = readFileSync(ROOT_README_PATH, 'utf8')
-  const updatedReadme = readme.replace(`| ${current} |`, `| ${version} |`)
-  if (updatedReadme !== readme) writeFileSync(ROOT_README_PATH, updatedReadme)
+  const escaped = current.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+  const updatedReadme = readme.replace(new RegExp(`\\| ${escaped}( *)\\|`), `| ${version} |`)
+  if (updatedReadme !== readme) {
+    writeFileSync(ROOT_README_PATH, updatedReadme)
+    execFileSync('bunx', ['prettier', '--write', ROOT_README_PATH], { cwd: ROOT, stdio: 'ignore' })
+  } else {
+    console.warn('[release] ⚠️  Version not found in the root README table; update it by hand.')
+  }
 
   // ── Commit + annotated tag (`--follow-tags` only pushes annotated tags) ──
   git('add', PKG_PATH, ROOT_README_PATH)
