@@ -17,7 +17,8 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "bun run --filter envcase lint",
-    "typecheck": "bun run --filter envcase typecheck"
+    "typecheck": "bun run --filter envcase typecheck",
+    "release": "bun scripts/release.ts"
   },
   "devDependencies": {
     "@typescript-eslint/eslint-plugin": "^7.0.0",
