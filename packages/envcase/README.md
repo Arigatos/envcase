@@ -49,6 +49,8 @@ npm install envcase zod
 pnpm add envcase zod
 # or
 yarn add envcase zod
+# or
+bun add envcase zod
 ```
 
 > Zod is a peer dependency. You control the version. Compatible with Zod v3 and v4.

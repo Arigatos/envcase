@@ -26,10 +26,10 @@ Full documentation and API reference: [packages/envcase/README.md](./packages/en
 ## Development
 
 ```bash
-pnpm install       # install all dependencies
-pnpm build         # build the envcase package
-pnpm test          # run all tests
-pnpm lint          # lint the envcase package
+bun install        # install all dependencies
+bun run build      # build the envcase package
+bun run test       # run all tests (vitest)
+bun run lint       # lint the envcase package
 ```
 
 ## License
