@@ -1,5 +1,9 @@
 import { defineConfig } from 'tsup'
 
+// tsup 8's DTS step always passes `baseUrl` to the TypeScript compiler, which
+// TypeScript 6 reports as deprecated (TS5101). Silence that for the DTS build only.
+const dts = { compilerOptions: { ignoreDeprecations: '6.0' } }
+
 export default defineConfig([
   // Core library — both ESM and CJS
   {
@@ -7,7 +11,7 @@ export default defineConfig([
       index: 'src/index.ts',
     },
     format: ['esm', 'cjs'],
-    dts: true,
+    dts,
     clean: true,
     sourcemap: true,
     outDir: 'dist',
@@ -23,7 +27,7 @@ export default defineConfig([
       'adapters/index': 'src/adapters/index.ts',
     },
     format: ['esm', 'cjs'],
-    dts: true,
+    dts,
     sourcemap: true,
     outDir: 'dist',
     esbuildOptions(options, context) {

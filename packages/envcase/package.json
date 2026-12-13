@@ -41,6 +41,9 @@
   "bin": {
     "envcase": "dist/cli/index.js"
   },
+  "engines": {
+    "node": ">=20"
+  },
   "files": [
     "dist",
     "LICENSE",
@@ -50,15 +53,15 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --ext .ts"
+    "lint": "eslint src tests"
   },
   "peerDependencies": {
     "zod": ">=3.0.0"
   },
   "devDependencies": {
-    "@types/node": "^20.0.0",
-    "tsup": "^8.0.0",
-    "typescript": "^5.4.0",
+    "@types/node": "^20.19.43",
+    "tsup": "^8.5.1",
+    "typescript": "~6.0.3",
     "zod": "^3.23.0"
   }
 }
