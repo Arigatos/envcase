@@ -534,7 +534,7 @@ export const clientEnv = defineEnv(schema, {
 - **Runtime adapters** — works with Node.js, Vite, and Deno out of the box
 - **CLI tooling** — `generate`, `check`, `diff` for team workflows
 - **Framework-agnostic** — Express, Fastify, Next.js, SvelteKit, anything
-- **Well tested** — 100% test coverage on the core, enforced in CI on Node 20, 22 and 24
+- **Well tested** — 100% test coverage on the core, enforced in CI; tests run on Node 20, 22 and 24
 
 ---
 

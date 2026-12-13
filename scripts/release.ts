@@ -80,8 +80,9 @@ function main(): void {
   if (dryRun) return
 
   // ── Checks: don't tag something CI will reject ─────────────────────────
-  console.log('[release] Running typecheck, lint and tests…')
-  for (const script of ['typecheck', 'lint', 'test']) {
+  // Build first so the built-CLI tests run against fresh output instead of being skipped
+  console.log('[release] Running typecheck, lint, build and tests…')
+  for (const script of ['typecheck', 'lint', 'build', 'test']) {
     execFileSync('bun', ['run', script], { cwd: ROOT, stdio: 'inherit' })
   }
 
