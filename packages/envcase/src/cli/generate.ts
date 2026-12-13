@@ -95,8 +95,21 @@ function inspectSchema(validator: z.ZodTypeAny): SchemaInfo {
 
 // ── Line formatting ───────────────────────────────────────────────────────
 
+/**
+ * Quote a value when writing it unquoted would change how it is read back:
+ * leading/trailing whitespace, a leading quote or `#`, or ` #` (which starts
+ * an inline comment). Picks a quote character the value doesn't contain.
+ */
+function quoteIfNeeded(value: string): string {
+  const needsQuotes = value !== value.trim() || /^["'#]/.test(value) || /\s#/.test(value)
+  if (!needsQuotes) return value
+  if (!value.includes('"')) return `"${value}"`
+  if (!value.includes("'")) return `'${value}'`
+  return value // contains both quote kinds: no safe quoting, leave as is
+}
+
 function formatLine(key: string, info: SchemaInfo): string {
-  const value = info.hasDefault ? String(info.defaultValue) : ''
+  const value = info.hasDefault ? quoteIfNeeded(String(info.defaultValue)) : ''
 
   let typeDesc: string
   if (info.baseType === 'enum') {

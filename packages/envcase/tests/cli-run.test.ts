@@ -94,12 +94,11 @@ describe('runCli — generate', () => {
     expect(out()).toContain(`Generated ${outputPath}`)
   })
 
-  it('accepts --flag=value, ignores stray positionals and a trailing flag without a value', async () => {
+  it('accepts --flag=value', async () => {
     write('env.mjs', SCHEMA_SOURCE)
     process.chdir(dir)
-    expect(await runCli(['generate', 'stray', '--schema=env.mjs', '--output'])).toBe(0)
-    // --output had no value, so the default path is used
-    expect(readFileSync(join(dir, '.env.example'), 'utf8')).toBe(EXPECTED_EXAMPLE)
+    expect(await runCli(['generate', '--schema=env.mjs', '--output=out.example'])).toBe(0)
+    expect(readFileSync(join(dir, 'out.example'), 'utf8')).toBe(EXPECTED_EXAMPLE)
   })
 
   it('defaults to src/env.ts and .env.example in the current directory', async () => {
@@ -181,7 +180,8 @@ describe('runCli — check', () => {
       '[envcase] ❌ Validation failed:\n' +
         '  PORT → Expected number, got "abc"\n' +
         '  DATABASE_URL → Required but missing\n' +
-        '  NODE_ENV → Expected "development" | "production", got "prod"'
+        '  NODE_ENV → Expected "development" | "production", got "prod"' +
+        '\n\n  💡 Fix the values above in your .env file, then run `npx envcase check` again.'
     )
   })
 })
@@ -239,7 +239,8 @@ describe('runCli — prefixed schema with a runtime-only adapter', () => {
     expect(out()).toBe(
       '[envcase] ❌ Validation failed:\n' +
         '  VITE_API_URL → Required but missing\n' +
-        '  VITE_ENABLE_ANALYTICS → Expected boolean (true/false, 1/0, yes/no, on/off), got "maybe"'
+        '  VITE_ENABLE_ANALYTICS → Expected boolean (true/false, 1/0, yes/no, on/off), got "maybe"' +
+        '\n\n  💡 Fix the values above in your .env file, then run `npx envcase check` again.'
     )
   })
 })
@@ -262,6 +263,63 @@ describe('runCli — diff', () => {
     expect(await runCli(['diff'])).toBe(0)
     expect(out()).toContain('+ PORT  (has default: 3000)')
     expect(out()).toContain('+ DSN  (optional)')
+  })
+})
+
+// ── argument validation ───────────────────────────────────────────────────
+
+describe('runCli — argument validation', () => {
+  it.each([
+    [
+      ['check', '--schem', 'env.mjs'],
+      'Unknown option --schem for "check"',
+      '--schema, --env, --prefix',
+    ],
+    [['diff', '--schema=x'], 'Unknown option --schema for "diff"', '--example, --env'],
+    [
+      ['generate', 'stray'],
+      'Unexpected argument "stray" for "generate"',
+      '--schema, --output, --prefix',
+    ],
+    [['generate', '--output'], 'Missing value for --output', '--output <value>'],
+    [['check', '--env', '--prefix', 'VITE_'], 'Missing value for --env', '--env <value>'],
+  ])('rejects %j with exit code 1', async (argv, message, hint) => {
+    process.chdir(dir)
+    expect(await runCli(argv)).toBe(1)
+    expect(err()).toContain(`[envcase] ${message}`)
+    expect(err()).toContain('💡')
+    expect(err()).toContain(hint)
+    expect(out()).toBe('')
+  })
+})
+
+// ── missing input files ───────────────────────────────────────────────────
+
+describe('runCli — missing input files', () => {
+  it('check fails when an explicit --env file does not exist', async () => {
+    const schemaPath = write('env.mjs', SCHEMA_SOURCE)
+    expect(await runCli(['check', '--schema', schemaPath, '--env', join(dir, '.env.typo')])).toBe(1)
+    expect(err()).toContain('[envcase] Env file not found:')
+    expect(err()).toContain('💡 Check the path passed to --env.')
+    expect(out()).toBe('')
+  })
+
+  it('check warns, then validates defaults only, when the default .env is missing', async () => {
+    write('env.mjs', SCHEMA_SOURCE)
+    process.chdir(dir)
+    expect(await runCli(['check', '--schema', 'env.mjs'])).toBe(1)
+    expect(err()).toContain('[envcase] ⚠️  No .env file found')
+    expect(err()).toContain('💡 Pass --env <path>')
+    expect(out()).toContain('DATABASE_URL → Required but missing')
+  })
+
+  it('diff fails instead of reporting "nothing missing" when .env.example does not exist', async () => {
+    write('.env', 'A=1\n')
+    process.chdir(dir)
+    expect(await runCli(['diff'])).toBe(1)
+    expect(err()).toContain('[envcase] .env.example not found')
+    expect(err()).toContain('npx envcase generate')
+    expect(out()).not.toContain('nothing missing')
   })
 })
 
@@ -313,7 +371,10 @@ describe('importModule', () => {
       throw new Error('Cannot find package "jiti"')
     })
     const schemaPath = write('env.ts', SCHEMA_SOURCE)
-    expect(await runCli(['check', '--schema', schemaPath], unknownExtension)).toBe(1)
+    const envPath = write('.env', '')
+    expect(
+      await runCli(['check', '--schema', schemaPath, '--env', envPath], unknownExtension)
+    ).toBe(1)
     expect(stderr).toHaveBeenCalledTimes(1)
     expect(err()).toMatch(/^\[envcase\] Cannot load TypeScript file .*env\.ts on Node /)
     expect(err()).toContain('Node 22.18+')

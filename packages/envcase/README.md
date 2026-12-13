@@ -382,9 +382,11 @@ SENTRY_DSN=  # string (url) — optional
 ENABLE_CACHE=false  # boolean — default: false
 ```
 
+Default values that would be misread unquoted (leading/trailing spaces, a leading `#`, or ` #`) are written in quotes, so copying `.env.example` to `.env` keeps them intact.
+
 ### `npx envcase check`
 
-Validates your `.env` file against your schema without starting the app. Exits 0 on success, 1 on failure.
+Validates your `.env` file against your schema without starting the app. Exits 0 on success, 1 on failure. If the file passed with `--env` doesn't exist, it fails; if there is no `.env` at the default path, it warns and checks against an empty environment (only defaults apply).
 
 ```bash
 npx envcase check
@@ -398,11 +400,13 @@ npx envcase check --schema src/env.ts --env .env --prefix VITE_
 # or on failure:
 [envcase] ❌ Validation failed:
   NODE_ENV → Expected "development" | "staging" | "production", got "prod"
+
+  💡 Fix the values above in your .env file, then run `npx envcase check` again.
 ```
 
 ### `npx envcase diff`
 
-Compares your `.env` against `.env.example` and reports what's missing. Exits 1 if a **required** variable is missing, 0 otherwise (missing optional or defaulted variables are reported but don't fail CI).
+Compares your `.env` against `.env.example` and reports what's missing. Exits 1 if a **required** variable is missing, 0 otherwise (missing optional or defaulted variables are reported but don't fail CI). If `.env.example` doesn't exist, it fails with a hint to run `envcase generate`.
 
 ```bash
 npx envcase diff
@@ -420,6 +424,8 @@ npx envcase diff --example .env.example --env .env
 # or when everything is present:
 [envcase] ✅ Your .env matches .env.example — nothing missing.
 ```
+
+Unknown options, options without a value and stray arguments are errors in every command, so a typo like `--schem` fails loudly instead of silently using the default path.
 
 ### Schema file requirements
 

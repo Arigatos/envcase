@@ -92,6 +92,8 @@ export function formatCheckResult(result: CheckResult): string {
   for (const { key, message } of result.fields) {
     lines.push(`  ${key} → ${message}`)
   }
+  lines.push('')
+  lines.push('  💡 Fix the values above in your .env file, then run `npx envcase check` again.')
   return lines.join('\n')
 }
 

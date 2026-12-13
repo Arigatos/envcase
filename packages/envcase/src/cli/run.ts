@@ -33,17 +33,40 @@ function isCliFailure(value: unknown): value is CliFailure {
   return typeof value === 'object' && value !== null && CLI_FAILURE in value
 }
 
-/** Parses `--flag value` and `--flag=value` pairs. */
-function parseArgs(argv: string[]): Record<string, string> {
+/**
+ * Parses `--flag value` and `--flag=value` pairs, failing on anything else:
+ * unknown options, options without a value and stray arguments. A typo like
+ * `--schem` must not silently fall back to the default path.
+ */
+function parseArgs(
+  command: string,
+  argv: string[],
+  allowed: readonly string[]
+): Record<string, string> {
   const result: Record<string, string> = {}
+  const validOptions = allowed.map((name) => `--${name}`).join(', ')
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
-    if (!arg.startsWith('--')) continue
+    if (!arg.startsWith('--')) {
+      fail(
+        `[envcase] Unexpected argument "${arg}" for "${command}".\n` +
+          `  💡 Options are passed as --name value. Valid options: ${validOptions}`
+      )
+    }
     const eqIdx = arg.indexOf('=')
+    const name = eqIdx !== -1 ? arg.slice(2, eqIdx) : arg.slice(2)
+    if (!allowed.includes(name)) {
+      fail(
+        `[envcase] Unknown option --${name} for "${command}".\n` +
+          `  💡 Valid options: ${validOptions}`
+      )
+    }
     if (eqIdx !== -1) {
-      result[arg.slice(2, eqIdx)] = arg.slice(eqIdx + 1)
-    } else if (i + 1 < argv.length) {
-      result[arg.slice(2)] = argv[++i]
+      result[name] = arg.slice(eqIdx + 1)
+    } else if (i + 1 < argv.length && !argv[i + 1].startsWith('--')) {
+      result[name] = argv[++i]
+    } else {
+      fail(`[envcase] Missing value for --${name}.\n  💡 Pass it as --${name} <value>.`)
     }
   }
   return result
@@ -146,7 +169,7 @@ async function dispatch(
 ): Promise<number> {
   switch (command) {
     case 'generate': {
-      const flags = parseArgs(args)
+      const flags = parseArgs(command, args, ['schema', 'output', 'prefix'])
       const schemaPath = flags['schema'] ?? 'src/env.ts'
       const outputPath = flags['output'] ?? '.env.example'
       const schema = await loadSchema(schemaPath, importer)
@@ -155,9 +178,21 @@ async function dispatch(
     }
 
     case 'check': {
-      const flags = parseArgs(args)
+      const flags = parseArgs(command, args, ['schema', 'env', 'prefix'])
       const schemaPath = flags['schema'] ?? 'src/env.ts'
       const envPath = flags['env'] ?? '.env'
+      if (!existsSync(resolve(process.cwd(), envPath))) {
+        // An explicit --env path that doesn't exist is almost certainly a typo
+        if (flags['env'] !== undefined) {
+          fail(
+            `[envcase] Env file not found: ${envPath}\n` + '  💡 Check the path passed to --env.'
+          )
+        }
+        console.error(
+          `[envcase] ⚠️  No ${envPath} file found: checking against an empty environment (only defaults apply).\n` +
+            '  💡 Pass --env <path> to check a different file.'
+        )
+      }
       const schema = await loadSchema(schemaPath, importer)
       const result = await runCheck({ schema, envPath, prefix: flags['prefix'] })
       console.log(formatCheckResult(result))
@@ -165,9 +200,16 @@ async function dispatch(
     }
 
     case 'diff': {
-      const flags = parseArgs(args)
+      const flags = parseArgs(command, args, ['example', 'env'])
       const examplePath = flags['example'] ?? '.env.example'
       const envPath = flags['env'] ?? '.env'
+      // Without a reference file there is nothing to compare: don't report "nothing missing"
+      if (!existsSync(resolve(process.cwd(), examplePath))) {
+        fail(
+          `[envcase] ${examplePath} not found, so there is nothing to compare against.\n` +
+            '  💡 Run `npx envcase generate` to create it, or pass --example <path>.'
+        )
+      }
       const result = await runDiff({ examplePath, envPath })
       console.log(formatDiffResult(result))
       // Only required variables fail the command; optional/defaulted ones are informational.

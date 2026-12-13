@@ -276,3 +276,37 @@ describe.each([
     expect(err.fields[0].kind).toBe('invalid')
   })
 })
+
+// ── generate: values that need quoting survive a round trip ───────────────
+
+describe('generateContent — quoting defaults', () => {
+  it.each([
+    ['hello world # not a comment', '"hello world # not a comment"'],
+    ['#fff', '"#fff"'],
+    ['  padded  ', '"  padded  "'],
+    ['say "hi" # x', `'say "hi" # x'`],
+    ['plain', 'plain'],
+    ['a#b', 'a#b'],
+  ])('writes %j as %s and parses it back unchanged', (value, written) => {
+    const content = generateContent({ V: z3.string().default(value) })
+    expect(content.startsWith(`V=${written}  # string`)).toBe(true)
+    expect(parseEnvFile(content).V).toBe(value)
+  })
+
+  it('leaves a value unquoted when it needs quoting but contains both quote kinds', () => {
+    const content = generateContent({ V: z3.string().default(`it's "x" # y`) })
+    expect(content.startsWith(`V=it's "x" # y  # string`)).toBe(true)
+  })
+
+  it('does not quote a value with both quote kinds that needs no quoting', () => {
+    const content = generateContent({ V: z3.string().default(`it's "x"`) })
+    expect(content.startsWith(`V=it's "x"  # string`)).toBe(true)
+  })
+
+  it('diff still reads the status after a quoted default', () => {
+    const content = generateContent({ V: z3.string().default('a # b') })
+    expect(parseExampleFile(content)).toEqual([
+      { key: 'V', status: { kind: 'default', value: 'a # b' } },
+    ])
+  })
+})

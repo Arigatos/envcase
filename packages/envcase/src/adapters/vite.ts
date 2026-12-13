@@ -1,6 +1,7 @@
 /**
  * Returns `import.meta.env` if available, otherwise `undefined`.
- * Kept in this ESM-only file so CJS builds never see `import.meta`.
+ * In the CJS builds, tsup replaces `import.meta.env` with `undefined`
+ * (see tsup.config.ts), so this always returns `undefined` there.
  */
 export function viteEnvIfAvailable(): Record<string, string | undefined> | undefined {
   return (import.meta as { env?: Record<string, string | undefined> }).env
