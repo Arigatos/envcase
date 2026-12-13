@@ -5,7 +5,7 @@
   "description": "Example: envcase in plain Node.js — no bundler, no TypeScript",
   "type": "module",
   "engines": {
-    "node": ">=20.6"
+    "node": ">=22"
   },
   "scripts": {
     "dev": "node --env-file=.env src/server.js",

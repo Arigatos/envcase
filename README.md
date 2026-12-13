@@ -28,14 +28,14 @@ Full documentation and API reference: [packages/envcase/README.md](./packages/en
 
 ## Requirements
 
-- **Node.js 20+** (CI runs on Node 20, 22 and 24). The library also works with Vite, Deno and edge runtimes.
+- **Node.js 22+** (CI runs on Node 22, 24 and 26). The library also works with Vite, Deno and edge runtimes.
 - **[Bun](https://bun.sh) 1.4.2** to work on this repository (package manager and script runner).
 
 ## Contributing
 
 ```bash
 bun install              # install all dependencies (workspaces)
-bun run build            # build the envcase package (tsup → packages/envcase/dist)
+bun run build            # build the envcase package (tsdown → packages/envcase/dist)
 bun run test             # run all tests (vitest)
 bun run test:coverage    # tests + coverage report; fails below 100% on packages/*/src
 bun run lint             # lint the envcase package (eslint)
@@ -45,7 +45,7 @@ bun run format           # format everything with Prettier (CI runs format:check
 
 > Use `bun run test`, not `bun test`: `bun test` starts Bun's built-in test runner instead of vitest.
 
-CI (`.github/workflows/ci.yml`) runs typecheck, lint, build and tests on Node 20, 22 and 24 for every push to `main` and every pull request. The Node 22 entry also runs `format:check` and `test:coverage`, so unformatted code or a coverage drop fails the build.
+CI (`.github/workflows/ci.yml`) runs typecheck, lint, build and tests on Node 22, 24 and 26 for every push to `main` and every pull request. The Node 22 entry also runs `format:check` and `test:coverage`, so unformatted code or a coverage drop fails the build.
 
 ## Releasing
 

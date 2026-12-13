@@ -39,7 +39,7 @@ npm install envcase zod
 
 Zod is a peer dependency, so you choose the version. Supported: Zod 3.23+ and 4.x.
 
-Requires Node.js 20 or newer. envcase also works with Vite and Deno, and in edge runtimes when you pass the environment yourself (see [Adapters](#adapters)).
+Requires Node.js 22 or newer. envcase also works with Vite and Deno, and in edge runtimes when you pass the environment yourself (see [Adapters](#adapters)).
 
 ## Usage
 
