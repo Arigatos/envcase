@@ -56,7 +56,7 @@ yarn add envcase zod
 bun add envcase zod
 ```
 
-> Zod is a peer dependency. You control the version. Compatible with Zod v3 and v4.
+> Zod is a peer dependency. You control the version. Supported: Zod 3.23+ and any Zod 4.x.
 
 ### Requirements
 
