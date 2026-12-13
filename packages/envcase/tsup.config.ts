@@ -17,15 +17,20 @@ export default defineConfig([
       }
     },
   },
-  // Adapters — ESM only (Vite adapter uses import.meta)
+  // Adapters — ESM + CJS (in CJS, import.meta.env is replaced with undefined)
   {
     entry: {
       'adapters/index': 'src/adapters/index.ts',
     },
-    format: ['esm'],
+    format: ['esm', 'cjs'],
     dts: true,
     sourcemap: true,
     outDir: 'dist',
+    esbuildOptions(options, context) {
+      if (context.format === 'cjs') {
+        options.define = { ...options.define, 'import.meta.env': 'undefined' }
+      }
+    },
   },
   // CLI — ESM only, executable
   {

@@ -16,4 +16,4 @@
 export { defineEnv } from './define.js'
 export { EnvCaseError } from './errors.js'
 export type { FieldError } from './errors.js'
-export type { DefineEnvOptions, InferEnv } from './define.js'
+export type { DefineEnvOptions, DefineEnvResult, InferEnv } from './define.js'

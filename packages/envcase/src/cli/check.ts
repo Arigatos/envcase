@@ -7,27 +7,38 @@ import { EnvCaseError, type FieldError } from '../errors.js'
 
 /**
  * Parse the text content of a `.env` file into a plain key→value object.
- * Ignores comment lines and blank lines. Strips surrounding quotes.
- * Splits on the first `=` only, so values may contain `=`.
+ *
+ * - Ignores blank lines and `#` comment lines, and an optional `export ` prefix.
+ * - Splits on the first `=` only, so values may contain `=`.
+ * - Quoted values (`"..."` or `'...'`) are taken literally, `#` included;
+ *   anything after the closing quote is ignored.
+ * - In unquoted values, ` #` starts an inline comment, so a line copied from a
+ *   generated `.env.example` (`PORT=3000  # number — default: 3000`) parses as `3000`.
  */
 export function parseEnvFile(content: string): Record<string, string | undefined> {
   const result: Record<string, string | undefined> = {}
-  for (const raw of content.split('\n')) {
+  for (const raw of content.split(/\r?\n/)) {
     const line = raw.trim()
     if (!line || line.startsWith('#')) continue
     const eqIdx = line.indexOf('=')
     if (eqIdx === -1) continue
-    const key = line.slice(0, eqIdx).trim()
-    let value = line.slice(eqIdx + 1).trim()
-    if (
-      (value.startsWith('"') && value.endsWith('"')) ||
-      (value.startsWith("'") && value.endsWith("'"))
-    ) {
-      value = value.slice(1, -1)
-    }
-    result[key] = value
+    const key = line.slice(0, eqIdx).trim().replace(/^export\s+/, '')
+    if (!key) continue
+    result[key] = parseEnvValue(line.slice(eqIdx + 1))
   }
   return result
+}
+
+/** Parses the text after `=` (untrimmed, so ` #` comments can be told apart from `#` values). */
+function parseEnvValue(rawValue: string): string {
+  const value = rawValue.trim()
+  const quote = value[0]
+  if (quote === '"' || quote === "'") {
+    const close = value.indexOf(quote, 1)
+    if (close !== -1) return value.slice(1, close)
+  }
+  const commentMatch = /\s#/.exec(rawValue)
+  return (commentMatch ? rawValue.slice(0, commentMatch.index) : rawValue).trim()
 }
 
 // ── Check result ──────────────────────────────────────────────────────────

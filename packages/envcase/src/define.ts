@@ -1,16 +1,21 @@
-import { z } from 'zod'
+import type { z } from 'zod'
 import { EnvCaseError, type FieldError } from './errors.js'
 import { nodeAdapter } from './adapters/node.js'
 import { viteAdapter, viteEnvIfAvailable } from './adapters/vite.js'
 import { denoAdapter } from './adapters/deno.js'
+import { findDef, getEnumValues } from './zod-compat.js'
 
 /**
- * Returns the type identifier for a Zod schema, compatible with both v3 and v4.
- * v3: _def.typeName (e.g. "ZodBoolean"), v4: _def.type (e.g. "boolean")
+ * Set on `globalThis` by the `envcase` CLI while it imports a schema file, so
+ * that a module-level `defineEnv(schema)` call in that file does not throw
+ * before the CLI gets a chance to validate the `.env` file itself.
+ * `Symbol.for` makes it work even if the CLI and the user's code load
+ * different copies of envcase.
  */
-function getZodTypeName(def: Record<string, unknown>): string {
-  return (def['type'] ?? def['typeName']) as string
-}
+const CLI_LOADING = Symbol.for('envcase.cli-loading')
+
+const TRUE_STRINGS = new Set(['true', '1', 'yes', 'on'])
+const FALSE_STRINGS = new Set(['false', '0', 'no', 'off'])
 
 /**
  * Detect whether a Zod type (including wrapped types like Default/Optional)
@@ -18,21 +23,19 @@ function getZodTypeName(def: Record<string, unknown>): string {
  * Zod's Boolean() coercion treats any non-empty string as true.
  */
 function isCoerceBoolean(validator: z.ZodTypeAny): boolean {
-  const def = validator._def as Record<string, unknown>
-  const typeName = getZodTypeName(def)
-  // v3: "ZodBoolean", v4: "boolean"
-  if ((typeName === 'ZodBoolean' || typeName === 'boolean') && def['coerce'] === true) {
-    return true
-  }
-  // Unwrap ZodDefault / ZodOptional / ZodNullable
-  const inner = (def['innerType'] ?? def['schema']) as z.ZodTypeAny | undefined
-  return inner != null ? isCoerceBoolean(inner) : false
+  const def = findDef(validator, ['boolean'])
+  return def != null && def['coerce'] === true
 }
 
-/** Convert env-style boolean strings before Zod coercion. */
+/**
+ * Convert env-style boolean strings (case-insensitive) before Zod coercion.
+ * true/1/yes/on → true, false/0/no/off → false. Anything else is passed through.
+ */
 function preprocessBoolean(value: string | undefined): boolean | string | undefined {
-  if (value === 'false' || value === '0') return false
-  if (value === 'true' || value === '1') return true
+  if (value === undefined) return undefined
+  const normalized = value.trim().toLowerCase()
+  if (FALSE_STRINGS.has(normalized)) return false
+  if (TRUE_STRINGS.has(normalized)) return true
   return value
 }
 
@@ -44,28 +47,44 @@ export type InferEnv<T extends Record<string, z.ZodTypeAny>> = {
   [K in keyof T]: z.infer<T[K]>
 }
 
+/** Options accepted by {@link defineEnv}. */
 export interface DefineEnvOptions {
-  /** Which runtime adapter to use. Defaults to auto-detect. */
+  /** Which runtime adapter to use. Defaults to auto-detect (Deno → Vite → Node). */
   adapter?: 'node' | 'vite' | 'deno' | 'custom'
-  /** Custom env source for 'custom' adapter. */
+  /** Custom env source. Required for `adapter: 'custom'`; on its own it also overrides auto-detection. */
   source?: Record<string, string | undefined>
-  /** Strip a prefix from all keys (e.g. "VITE_" or "NEXT_PUBLIC_"). */
+  /** Prefix prepended to every schema key when reading the source (e.g. "VITE_" or "NEXT_PUBLIC_"). */
   prefix?: string
-  /** Behaviour on validation error. Defaults to 'throw'. */
+  /**
+   * Behaviour on validation error. Defaults to `'throw'`.
+   * With `'warn'` or `'silent'` the result may be missing invalid fields, so it is typed as `Partial`.
+   */
   onError?: 'throw' | 'warn' | 'silent'
+  /**
+   * Treat empty strings (e.g. `PORT=` in a .env file) as missing, so defaults
+   * apply and required vars are reported as missing. Defaults to `true`.
+   */
+  emptyStringAsUndefined?: boolean
 }
 
-function isMissingIssue(issue: z.ZodIssue): boolean {
-  return issue.code === 'invalid_type' && issue.received === 'undefined'
-}
+/**
+ * The return type of {@link defineEnv}: the fully-typed env, or a `Partial`
+ * of it when `onError` is `'warn'` or `'silent'` (invalid fields are omitted).
+ */
+export type DefineEnvResult<
+  T extends Record<string, z.ZodTypeAny>,
+  O extends DefineEnvOptions | undefined,
+> = O extends { onError: 'warn' | 'silent' } ? Partial<InferEnv<T>> : InferEnv<T>
 
-function humanizeZodIssue(issue: z.ZodIssue): string {
-  if (isMissingIssue(issue)) return 'Required but missing'
+function humanizeIssue(issue: z.ZodIssue, rawValue: unknown): string {
+  const i = issue as unknown as Record<string, unknown>
   if (issue.code === 'invalid_type') {
-    return `Expected ${issue.expected}, got "${issue.received}"`
+    return `Expected ${String(i['expected'])}, got "${String(rawValue)}"`
   }
-  if (issue.code === 'invalid_enum_value') {
-    return `Expected ${issue.options.map((o) => `"${o}"`).join(' | ')}, got "${issue.received}"`
+  // v3: invalid_enum_value + options, v4: invalid_value + values
+  const options = (i['options'] ?? i['values']) as unknown[] | undefined
+  if ((i['code'] === 'invalid_enum_value' || i['code'] === 'invalid_value') && Array.isArray(options)) {
+    return `Expected ${options.map((o) => `"${String(o)}"`).join(' | ')}, got "${String(rawValue)}"`
   }
   return issue.message
 }
@@ -73,37 +92,20 @@ function humanizeZodIssue(issue: z.ZodIssue): string {
 /**
  * Extract a .env-style value hint from a Zod schema.
  * e.g. ZodEnum → "development|staging|production"
- * Unwraps ZodDefault / ZodOptional to reach the inner type.
  */
 function extractEnvHint(validator: z.ZodTypeAny): string | undefined {
-  const def = validator._def as Record<string, unknown>
-  const typeName = getZodTypeName(def)
-  // v3: "ZodEnum" with def.values (array), v4: "enum" with def.entries (object)
-  if (typeName === 'ZodEnum' || typeName === 'enum') {
-    const values = Array.isArray(def['values'])
-      ? (def['values'] as string[])
-      : Object.values(def['entries'] as Record<string, string>)
-    return values.join('|')
-  }
-  const inner = (def['innerType'] ?? def['schema']) as z.ZodTypeAny | undefined
-  return inner != null ? extractEnvHint(inner) : undefined
+  const def = findDef(validator, ['enum'])
+  return def != null ? getEnumValues(def).join('|') : undefined
 }
 
-/**
- * Define and validate environment variables against a Zod schema.
- * Returns a fully-typed, frozen object containing the parsed values.
- *
- * @param schema - Record of Zod validators keyed by env var name.
- * @param options - Optional configuration (adapter, prefix, onError, etc.).
- */
 function resolveSource(options?: DefineEnvOptions): Record<string, string | undefined> {
   const { adapter, source } = options ?? {}
 
   if (adapter === 'custom') {
     if (source == null) {
       throw new Error(
-        '[envcase] adapter: "custom" requires a source object. ' +
-          'Pass { adapter: "custom", source: { MY_VAR: "value", ... } }.'
+        '[envcase] adapter: "custom" requires a source object.\n' +
+          '  💡 Pass { adapter: "custom", source: { MY_VAR: "value", ... } }.'
       )
     }
     return source
@@ -117,7 +119,7 @@ function resolveSource(options?: DefineEnvOptions): Record<string, string | unde
   if (source != null) return source
 
   // Auto-detect runtime: Deno → Vite → Node
-  const g = globalThis as { Deno?: { env: { toObject(): Record<string, string> } } }
+  const g = globalThis as { Deno?: unknown }
   if (typeof g.Deno !== 'undefined') return denoAdapter()
   const viteEnv = viteEnvIfAvailable()
   if (viteEnv) return viteAdapter(viteEnv)
@@ -125,52 +127,68 @@ function resolveSource(options?: DefineEnvOptions): Record<string, string | unde
   return nodeAdapter()
 }
 
-export function defineEnv<T extends Record<string, z.ZodTypeAny>>(
-  schema: T,
-  options?: DefineEnvOptions
-): InferEnv<T> {
-  const { prefix, onError = 'throw' } = options ?? {}
+/**
+ * Define and validate environment variables against a Zod schema.
+ * Returns a fully-typed, frozen object containing the parsed values.
+ *
+ * All failing fields are collected and reported together in a single
+ * {@link EnvCaseError} with human-readable messages.
+ *
+ * @param schema - Record of Zod validators keyed by env var name.
+ * @param options - Optional configuration (adapter, source, prefix, onError, ...).
+ * @throws {EnvCaseError} When validation fails and `onError` is `'throw'` (the default).
+ *
+ * @example
+ * ```ts
+ * export const env = defineEnv({
+ *   PORT: z.coerce.number().default(3000),
+ *   NODE_ENV: z.enum(['development', 'production']),
+ * })
+ * ```
+ */
+export function defineEnv<
+  T extends Record<string, z.ZodTypeAny>,
+  O extends DefineEnvOptions | undefined = undefined,
+>(schema: T, options?: O): DefineEnvResult<T, O> {
+  const { prefix, emptyStringAsUndefined = true } = options ?? {}
+  const cliLoading = (globalThis as Record<symbol, unknown>)[CLI_LOADING] === true
+  const onError = cliLoading ? 'silent' : (options?.onError ?? 'throw')
 
-  // Resolve env source
   const raw = resolveSource(options)
-
-  // Build input object, stripping prefix from source keys when set
-  const input: Record<string, string | undefined> = {}
-  for (const key of Object.keys(schema)) {
-    const sourceKey = prefix ? `${prefix}${key}` : key
-    input[key] = raw[sourceKey]
-  }
 
   // Validate each field individually to collect all errors at once
   const fieldErrors: FieldError[] = []
   const parsed: Record<string, unknown> = {}
 
   for (const [key, validator] of Object.entries(schema)) {
-    const rawValue = isCoerceBoolean(validator)
-      ? preprocessBoolean(input[key])
-      : input[key]
-    const result = validator.safeParse(rawValue)
+    let value = raw[prefix ? `${prefix}${key}` : key]
+    if (emptyStringAsUndefined && value === '') value = undefined
+
+    const input = isCoerceBoolean(validator) ? preprocessBoolean(value) : value
+    const result = validator.safeParse(input)
     if (result.success) {
       parsed[key] = result.data
-    } else {
-      const firstIssue = result.error.issues[0]
-      const missing = isMissingIssue(firstIssue)
-      fieldErrors.push({
-        key,
-        message: humanizeZodIssue(firstIssue),
-        kind: missing ? 'missing' : 'invalid',
-        envHint: missing ? extractEnvHint(validator) : undefined,
-      })
+      continue
     }
+
+    // Any failure on an absent value means "missing". Checking the input
+    // rather than issue codes works across Zod versions (v4 reports a
+    // missing enum as `invalid_value`, not `invalid_type`).
+    const firstIssue = result.error.issues[0]
+    const missing = value === undefined
+    fieldErrors.push({
+      key,
+      message: missing ? 'Required but missing' : humanizeIssue(firstIssue, value),
+      kind: missing ? 'missing' : 'invalid',
+      envHint: missing ? extractEnvHint(validator) : undefined,
+    })
   }
 
   if (fieldErrors.length > 0) {
     const error = new EnvCaseError(fieldErrors)
     if (onError === 'throw') throw error
     if (onError === 'warn') console.warn(error.message)
-    // 'silent': do nothing
-    return parsed as InferEnv<T>
   }
 
-  return Object.freeze(parsed) as InferEnv<T>
+  return Object.freeze(parsed) as DefineEnvResult<T, O>
 }

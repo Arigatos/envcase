@@ -1,6 +1,6 @@
 {
   "name": "envcase",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "description": "Validate and type your environment variables at startup using Zod. Works with Node.js, Vite, and Deno. Throws clear, human-readable errors when variables are missing or invalid — before your app ever runs.",
   "license": "MIT",
   "author": "Vasilis <vasilissavv@gmail.com>",
@@ -50,7 +50,7 @@
     "build": "tsup",
     "dev": "tsup --watch",
     "typecheck": "tsc --noEmit",
-    "lint": "eslint src --ext .ts"
+    "lint": "ESLINT_USE_FLAT_CONFIG=false eslint src --ext .ts"
   },
   "peerDependencies": {
     "zod": ">=3.0.0"

@@ -1,5 +1,6 @@
 import { writeFile } from 'node:fs/promises'
-import { z } from 'zod'
+import type { z } from 'zod'
+import { getDef, getEnumValues, getInner, getTypeName, type ZodDef } from '../zod-compat.js'
 
 // ── Schema introspection ──────────────────────────────────────────────────
 
@@ -13,32 +14,13 @@ interface SchemaInfo {
 }
 
 /**
- * Returns the type identifier for a Zod schema def, compatible with v3 and v4.
- * v3: def.typeName (e.g. "ZodBoolean"), v4: def.type (e.g. "boolean")
- */
-function getZodTypeName(def: Record<string, unknown>): string {
-  return (def['type'] ?? def['typeName']) as string
-}
-
-/**
  * Reads the default value from a ZodDefault def, compatible with v3 and v4.
  * v3: def.defaultValue is a function — must be called.
- * v4: def.defaultValue is the direct value — must NOT be called.
+ * v4: def.defaultValue is the direct value (exposed as a getter).
  */
-function getDefaultValue(def: Record<string, unknown>): unknown {
+function getDefaultValue(def: ZodDef): unknown {
   const raw = def['defaultValue']
-  return typeof raw === 'function' ? raw() : raw
-}
-
-/**
- * Reads enum values from a ZodEnum def, compatible with v3 and v4.
- * v3: def.values is an array.
- * v4: def.entries is an object — use Object.values().
- */
-function getEnumValues(def: Record<string, unknown>): string[] {
-  if (Array.isArray(def['values'])) return def['values'] as string[]
-  if (def['entries']) return Object.values(def['entries'] as Record<string, string>)
-  return []
+  return typeof raw === 'function' ? (raw as () => unknown)() : raw
 }
 
 /**
@@ -47,7 +29,7 @@ function getEnumValues(def: Record<string, unknown>): string[] {
  * v4 (z.string().url()): def.checks contains { _zod: { def: { check: 'string_format', format: 'url' } } }
  * v4 (z.url()): schema itself has _zod.def.format === 'url'
  */
-function isUrlString(validator: z.ZodTypeAny, def: Record<string, unknown>): boolean {
+function isUrlString(validator: z.ZodTypeAny, def: ZodDef): boolean {
   const checks = (def['checks'] as Array<Record<string, unknown>>) ?? []
 
   // v3: { kind: 'url' }
@@ -72,23 +54,15 @@ function isUrlString(validator: z.ZodTypeAny, def: Record<string, unknown>): boo
 }
 
 function inspectSchema(validator: z.ZodTypeAny): SchemaInfo {
-  const def = validator._def as Record<string, unknown>
-  const typeName = getZodTypeName(def)
+  const def = getDef(validator)
+  const typeName = getTypeName(def)
 
-  // Unwrap ZodDefault — v3: "ZodDefault", v4: "default"
-  if (typeName === 'ZodDefault' || typeName === 'default') {
+  if (typeName === 'default') {
     const inner = inspectSchema(def['innerType'] as z.ZodTypeAny)
     return { ...inner, hasDefault: true, defaultValue: getDefaultValue(def) }
   }
 
-  // Unwrap ZodOptional — v3: "ZodOptional", v4: "optional"
-  if (typeName === 'ZodOptional' || typeName === 'optional') {
-    const inner = inspectSchema(def['innerType'] as z.ZodTypeAny)
-    return { ...inner, isOptional: true }
-  }
-
-  // Unwrap ZodNullable — v3: "ZodNullable", v4: "nullable"
-  if (typeName === 'ZodNullable' || typeName === 'nullable') {
+  if (typeName === 'optional' || typeName === 'nullable') {
     const inner = inspectSchema(def['innerType'] as z.ZodTypeAny)
     return { ...inner, isOptional: true }
   }
@@ -99,25 +73,23 @@ function inspectSchema(validator: z.ZodTypeAny): SchemaInfo {
     defaultValue: undefined,
   }
 
-  // v3: "ZodString", v4: "string"
-  if (typeName === 'ZodString' || typeName === 'string') {
+  if (typeName === 'string') {
     return { ...base, baseType: 'string', isUrl: isUrlString(validator, def), enumValues: [] }
   }
-
-  // v3: "ZodNumber", v4: "number"
-  if (typeName === 'ZodNumber' || typeName === 'number') {
+  if (typeName === 'number') {
     return { ...base, baseType: 'number', isUrl: false, enumValues: [] }
   }
-
-  // v3: "ZodBoolean", v4: "boolean"
-  if (typeName === 'ZodBoolean' || typeName === 'boolean') {
+  if (typeName === 'boolean') {
     return { ...base, baseType: 'boolean', isUrl: false, enumValues: [] }
   }
-
-  // v3: "ZodEnum" with def.values, v4: "enum" with def.entries
-  if (typeName === 'ZodEnum' || typeName === 'enum') {
+  if (typeName === 'enum') {
     return { ...base, baseType: 'enum', isUrl: false, enumValues: getEnumValues(def) }
   }
+
+  // Other wrappers (v3 effects from refine/transform, v4 pipe, catch, readonly…):
+  // describe the input schema they wrap.
+  const inner = getInner(def)
+  if (inner != null) return inspectSchema(inner)
 
   return { ...base, baseType: 'unknown', isUrl: false, enumValues: [] }
 }

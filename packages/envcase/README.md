@@ -84,7 +84,7 @@ app.listen(env.PORT, () => {
 })
 ```
 
-> **Tip:** Export `schema` separately from `env`. The CLI commands (`envcase generate`, `envcase check`) import your schema file directly — if `defineEnv` throws during import because a variable is missing, the CLI can't read it.
+> **Tip:** Export `schema` alongside `env`. The CLI commands (`envcase generate`, `envcase check`) import your schema file and read the `schema` export. While the CLI loads the file, `defineEnv` doesn't throw, so the CLI can check your `.env` file even when `process.env` is incomplete.
 
 ---
 
@@ -123,7 +123,8 @@ defineEnv({
 | `adapter` | `'node' \| 'vite' \| 'deno' \| 'custom'` | auto-detect | Which env source to use |
 | `source` | `Record<string, string \| undefined>` | — | Custom env object. Use with `adapter: 'custom'` or alone as a shorthand |
 | `prefix` | `string` | — | Strip a prefix from source keys before matching schema (e.g. `'VITE_'`, `'NEXT_PUBLIC_'`) |
-| `onError` | `'throw' \| 'warn' \| 'silent'` | `'throw'` | Behaviour when validation fails |
+| `onError` | `'throw' \| 'warn' \| 'silent'` | `'throw'` | Behaviour when validation fails. With `'warn'`/`'silent'` the result is typed as `Partial` |
+| `emptyStringAsUndefined` | `boolean` | `true` | Treat empty values (`PORT=`) as missing, so defaults apply and required vars are reported as missing |
 
 #### Type inference
 
@@ -154,8 +155,13 @@ All environment variables are strings at runtime. `envcase` uses Zod's coercion 
 | `z.coerce.boolean()` | `"1"` | `true` |
 | `z.coerce.boolean()` | `"false"` | `false` |
 | `z.coerce.boolean()` | `"0"` | `false` |
+| `z.coerce.boolean()` | `"yes"` / `"on"` | `true` |
+| `z.coerce.boolean()` | `"no"` / `"off"` | `false` |
+| `z.coerce.number().default(3000)` | `""` (empty) | `3000` |
 
-> **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `"false"` and `"0"` correctly become `false`.
+> **Note:** Zod's built-in `Boolean()` coercion treats `"false"` as `true` (any non-empty string). `envcase` pre-processes boolean fields so `false`/`0`/`no`/`off` become `false` and `true`/`1`/`yes`/`on` become `true` (case-insensitive).
+>
+> Empty values are treated as missing by default, so `PORT=` falls back to the default instead of becoming `0`. Pass `emptyStringAsUndefined: false` to keep empty strings.
 
 ---
 
@@ -278,6 +284,8 @@ defineEnv(schema, { onError: 'warn' })
 defineEnv(schema, { onError: 'silent' })
 ```
 
+With `'warn'` and `'silent'`, invalid fields are left out of the result, so its type is `Partial<InferEnv<typeof schema>>`: every value may be `undefined`.
+
 > The default (`'throw'`) is strongly recommended. Silent failures in env config cause production bugs that are very hard to diagnose.
 
 ---
@@ -377,7 +385,7 @@ npx envcase check --schema src/env.ts --env .env
 
 ### `npx envcase diff`
 
-Compares your `.env` against `.env.example` and reports what's missing. Exits 0 if nothing is missing, 1 otherwise.
+Compares your `.env` against `.env.example` and reports what's missing. Exits 1 if a **required** variable is missing, 0 otherwise (missing optional or defaulted variables are reported but don't fail CI).
 
 ```bash
 npx envcase diff
@@ -409,6 +417,10 @@ export const schema = {          // ← CLI reads this
 
 export const env = defineEnv(schema)  // ← app uses this
 ```
+
+**TypeScript schema files** load natively on Node 22.18+ (built-in type stripping). On older Node versions, install [`jiti`](https://github.com/unjs/jiti) as a dev dependency and envcase uses it automatically, or point `--schema` at a `.js`/`.mjs` file.
+
+The `.env` parser understands `export KEY=value`, quoted values, and inline comments (`KEY=value  # comment`), so a generated `.env.example` can be copied straight to `.env`.
 
 ---
 

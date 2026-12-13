@@ -17,6 +17,14 @@ export interface DiffResult {
   missing: ExampleEntry[]
 }
 
+/**
+ * True if any missing entry is required (no default, not optional).
+ * The CLI exits with code 1 only in that case.
+ */
+export function hasRequiredMissing(result: DiffResult): boolean {
+  return result.missing.some((e) => e.status.kind === 'required')
+}
+
 // ── .env.example parser ───────────────────────────────────────────────────
 
 /**
@@ -35,9 +43,10 @@ export function parseExampleFile(content: string): ExampleEntry[] {
     if (eqIdx === -1) continue
     const key = line.slice(0, eqIdx).trim()
 
-    // Extract status from comment after the em-dash separator (— status)
-    const hashIdx = line.indexOf('#')
-    const comment = hashIdx !== -1 ? line.slice(hashIdx + 1).trim() : ''
+    // Extract status from the inline comment after the em-dash separator (— status).
+    // The comment starts at a `#` preceded by whitespace, so `#` inside values is kept.
+    const commentMatch = /\s#/.exec(line.slice(eqIdx + 1))
+    const comment = commentMatch ? line.slice(eqIdx + 1 + commentMatch.index + 2).trim() : ''
     const dashIdx = comment.lastIndexOf('—')
     const statusStr = dashIdx !== -1 ? comment.slice(dashIdx + 1).trim() : ''
 
