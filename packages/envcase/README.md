@@ -1,5 +1,8 @@
 # envcase
 
+[![CI](https://github.com/Arigatos/envcase/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Arigatos/envcase/actions/workflows/ci.yml)
+[![npm version](https://img.shields.io/npm/v/envcase.svg)](https://www.npmjs.com/package/envcase)
+
 **Type-safe, framework-agnostic environment variable validation with Zod.**
 
 Stop accessing `process.env` directly and getting untyped strings. `envcase` validates your environment variables at startup, converts them to the right types, and gives you a fully-typed object with great autocomplete — or crashes loudly with a human-readable error before your app ever runs.
@@ -54,6 +57,11 @@ bun add envcase zod
 ```
 
 > Zod is a peer dependency. You control the version. Compatible with Zod v3 and v4.
+
+### Requirements
+
+- **Node.js 20 or newer** (for Node apps and the CLI)
+- Also runs in Vite, Deno and edge runtimes (e.g. Cloudflare Workers, Vercel Edge) — see [Adapters](#adapters)
 
 ---
 
@@ -346,7 +354,7 @@ try {
 
 ## CLI
 
-Three commands cover the full env workflow. No config file needed — point them at your schema.
+Three commands cover the full env workflow. No config file needed — point them at your schema. By default they read the schema from `src/env.ts`, the env file from `.env` and the example file from `.env.example`; override each with `--schema`, `--env`, `--output` or `--example`.
 
 ### `npx envcase generate`
 
@@ -426,7 +434,7 @@ export const schema = {          // ← CLI reads this
 export const env = defineEnv(schema)  // ← app uses this
 ```
 
-**TypeScript schema files** load natively on Node 22.18+ (built-in type stripping). On older Node versions, install [`jiti`](https://github.com/unjs/jiti) as a dev dependency and envcase uses it automatically, or point `--schema` at a `.js`/`.mjs` file.
+**TypeScript schema files** load natively on Node 22.18+ (built-in type stripping). On older Node versions (20.x, or 22 before 22.18), install [`jiti`](https://github.com/unjs/jiti) as a dev dependency and envcase uses it automatically, or point `--schema` at a `.js`/`.mjs` file.
 
 The `.env` parser understands `export KEY=value`, quoted values, and inline comments (`KEY=value  # comment`), so a generated `.env.example` can be copied straight to `.env`.
 
@@ -526,6 +534,7 @@ export const clientEnv = defineEnv(schema, {
 - **Runtime adapters** — works with Node.js, Vite, and Deno out of the box
 - **CLI tooling** — `generate`, `check`, `diff` for team workflows
 - **Framework-agnostic** — Express, Fastify, Next.js, SvelteKit, anything
+- **Well tested** — 100% test coverage on the core, enforced in CI on Node 20, 22 and 24
 
 ---
 
