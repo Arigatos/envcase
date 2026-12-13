@@ -17,7 +17,9 @@ export function getDef(validator: z.ZodTypeAny): ZodDef {
  * "ZodBoolean" (v3) and "boolean" (v4) both become "boolean".
  */
 export function getTypeName(def: ZodDef): string {
-  const raw = (def['type'] ?? def['typeName'] ?? '') as string
+  // Check v4's `type` is a string first: in v3, `ZodArray`'s def has a `type`
+  // property too, holding the element schema.
+  const raw = [def['type'], def['typeName']].find((v): v is string => typeof v === 'string') ?? ''
   return raw.replace(/^Zod/, '').toLowerCase()
 }
 

@@ -34,3 +34,10 @@ jobs:
       - run: bun run lint
       - run: bun run build
       - run: bun run test
+        if: matrix.node != 22
+
+      # One matrix entry runs the tests with coverage: prints the per-file
+      # table to the log and fails if coverage drops below the thresholds
+      # in vitest.config.ts.
+      - run: bun run test:coverage
+        if: matrix.node == 22

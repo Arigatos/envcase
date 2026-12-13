@@ -17,6 +17,7 @@
     "build": "bun run --filter envcase build",
     "test": "vitest run",
     "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage",
     "lint": "bun run --filter envcase lint",
     "typecheck": "bun run --filter envcase typecheck",
     "release": "bun scripts/release.ts"
