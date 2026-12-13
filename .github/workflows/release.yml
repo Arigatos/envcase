@@ -1,8 +1,10 @@
 name: Release
 
-# Publishes envcase to npm when a version tag is pushed:
-#   cd packages/envcase && npm version patch   # or minor / major
-#   git push --follow-tags
+# Stages envcase on npm when a version tag is pushed (npm Trusted Publishing,
+# stage-only). The version goes live only after a maintainer approves it with 2FA:
+#   npm stage list envcase
+#   npm stage approve <stage-id>        # or npmjs.com → envcase → Staged Packages
+# A draft GitHub Release is created; publish it after approving on npm.
 on:
   push:
     tags: ['v*']
@@ -30,8 +32,8 @@ jobs:
           node-version: 22
           registry-url: https://registry.npmjs.org
 
-      # Trusted Publishing needs npm >= 11.5.1; Node 22 ships with npm 10
-      - run: npm install -g npm@^11.5.1
+      # Staged publishing needs npm >= 11.15.0; Node 22 ships with npm 10
+      - run: npm install -g npm@^11.15.0
 
       - name: Check tag matches package.json version
         working-directory: packages/envcase
@@ -49,19 +51,20 @@ jobs:
       - run: bun run test
 
       # Pre-releases (e.g. v1.0.0-beta.1) go to the "next" dist-tag, not "latest"
-      - name: Publish to npm
+      - name: Stage on npm (needs maintainer approval)
         working-directory: packages/envcase
         run: |
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then
-            npm publish --provenance --access public --tag next
+            npm stage publish --provenance --access public --tag next
           else
-            npm publish --provenance --access public
+            npm stage publish --provenance --access public
           fi
 
-      - name: Create GitHub Release
+      # Draft, because the npm version is not live until approved
+      - name: Create draft GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          FLAGS="--generate-notes"
+          FLAGS="--generate-notes --draft"
           if [[ "$GITHUB_REF_NAME" == *-* ]]; then FLAGS="$FLAGS --prerelease"; fi
           gh release create "$GITHUB_REF_NAME" --title "$GITHUB_REF_NAME" $FLAGS
