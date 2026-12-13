@@ -186,6 +186,54 @@ describe('runCli — check', () => {
   })
 })
 
+// ── prefixed schemas (Vite / Next.js style) ──────────────────────────────
+
+// Uses adapter: 'deno', which throws outside Deno, standing in for adapter: 'vite'
+// under plain Node (vitest itself provides import.meta.env, so vite would not throw here).
+const PREFIXED_SCHEMA_SOURCE = `
+import { z } from '${ZOD_URL}'
+import { defineEnv } from '${ENVCASE_URL}'
+export const schema = {
+  API_URL: z.string().url(),
+  ENABLE_ANALYTICS: z.coerce.boolean().default(false),
+}
+export const env = defineEnv(schema, { adapter: 'deno', prefix: 'VITE_' })
+`
+
+describe('runCli — prefixed schema with a runtime-only adapter', () => {
+  it('generate --prefix loads the schema and writes prefixed keys', async () => {
+    const schemaPath = write('env.mjs', PREFIXED_SCHEMA_SOURCE)
+    const outputPath = join(dir, 'out.example')
+    expect(
+      await runCli(['generate', '--schema', schemaPath, '--output', outputPath, '--prefix', 'VITE_'])
+    ).toBe(0)
+    expect(readFileSync(outputPath, 'utf8')).toBe(
+      'VITE_API_URL=  # string (url) — required\n' +
+        'VITE_ENABLE_ANALYTICS=false  # boolean — default: false\n'
+    )
+  })
+
+  it('check --prefix validates prefixed variables', async () => {
+    const schemaPath = write('env.mjs', PREFIXED_SCHEMA_SOURCE)
+    const envPath = write('.env', 'VITE_API_URL=http://localhost:3000\n')
+    expect(
+      await runCli(['check', '--schema', schemaPath, '--env', envPath, '--prefix=VITE_'])
+    ).toBe(0)
+    expect(out()).toBe('[envcase] ✅ All environment variables are valid.')
+  })
+
+  it('check --prefix reports problems under the prefixed names', async () => {
+    const schemaPath = write('env.mjs', PREFIXED_SCHEMA_SOURCE)
+    const envPath = write('.env', 'API_URL=http://localhost:3000\nVITE_ENABLE_ANALYTICS=maybe\n')
+    expect(await runCli(['check', '--schema', schemaPath, '--env', envPath, '--prefix', 'VITE_'])).toBe(1)
+    expect(out()).toBe(
+      '[envcase] ❌ Validation failed:\n' +
+        '  VITE_API_URL → Required but missing\n' +
+        '  VITE_ENABLE_ANALYTICS → Expected boolean (true/false, 1/0, yes/no, on/off), got "maybe"'
+    )
+  })
+})
+
 // ── diff ──────────────────────────────────────────────────────────────────
 
 describe('runCli — diff', () => {

@@ -51,17 +51,25 @@ export interface CheckResult {
 /**
  * Validate a plain source object against a Zod schema record.
  * Never throws — returns `{ valid, fields }`.
+ *
+ * @param prefix - Same as `defineEnv`'s `prefix` option: schema key `API_URL`
+ *                 is read from `${prefix}API_URL`. Reported keys include the prefix,
+ *                 so they match the names in the `.env` file.
  */
 export function checkEnv(
   schema: Record<string, z.ZodTypeAny>,
-  source: Record<string, string | undefined>
+  source: Record<string, string | undefined>,
+  prefix = ''
 ): CheckResult {
   try {
-    defineEnv(schema, { source })
+    defineEnv(schema, { source, prefix })
     return { valid: true, fields: [] }
   } catch (err) {
     if (err instanceof EnvCaseError) {
-      return { valid: false, fields: err.fields }
+      return {
+        valid: false,
+        fields: err.fields.map((field) => ({ ...field, key: `${prefix}${field.key}` })),
+      }
     }
     throw err
   }
@@ -91,6 +99,8 @@ export interface RunCheckOptions {
   schema: Record<string, z.ZodTypeAny>
   /** Path to the `.env` file to read. Defaults to '.env'. */
   envPath?: string
+  /** Prefix prepended to every schema key, as in `defineEnv`'s `prefix` option. */
+  prefix?: string
 }
 
 /**
@@ -99,7 +109,7 @@ export interface RunCheckOptions {
  * (fields with defaults will still pass).
  */
 export async function runCheck(options: RunCheckOptions): Promise<CheckResult> {
-  const { schema, envPath = '.env' } = options
+  const { schema, envPath = '.env', prefix } = options
 
   let source: Record<string, string | undefined> = {}
   try {
@@ -110,5 +120,5 @@ export async function runCheck(options: RunCheckOptions): Promise<CheckResult> {
     // File doesn't exist — validate against empty source so defaults still pass
   }
 
-  return checkEnv(schema, source)
+  return checkEnv(schema, source, prefix)
 }

@@ -5,8 +5,8 @@
  * calls `process.exit`; it returns the exit code instead.
  *
  * Usage:
- *   npx envcase generate [--schema <path>] [--output <path>]
- *   npx envcase check [--schema <path>] [--env <path>]
+ *   npx envcase generate [--schema <path>] [--output <path>] [--prefix <prefix>]
+ *   npx envcase check [--schema <path>] [--env <path>] [--prefix <prefix>]
  *   npx envcase diff [--example <path>] [--env <path>]
  */
 
@@ -133,9 +133,11 @@ async function loadSchema(
 }
 
 const USAGE = `Usage:
-  envcase generate [--schema src/env.ts] [--output .env.example]
-  envcase check    [--schema src/env.ts] [--env .env]
-  envcase diff     [--example .env.example] [--env .env]`
+  envcase generate [--schema src/env.ts] [--output .env.example] [--prefix VITE_]
+  envcase check    [--schema src/env.ts] [--env .env] [--prefix VITE_]
+  envcase diff     [--example .env.example] [--env .env]
+
+  --prefix  The prefix your defineEnv() call uses (e.g. VITE_, NEXT_PUBLIC_).`
 
 async function dispatch(
   command: string | undefined,
@@ -148,7 +150,7 @@ async function dispatch(
       const schemaPath = flags['schema'] ?? 'src/env.ts'
       const outputPath = flags['output'] ?? '.env.example'
       const schema = await loadSchema(schemaPath, importer)
-      await runGenerate({ schema, outputPath })
+      await runGenerate({ schema, outputPath, prefix: flags['prefix'] })
       return 0
     }
 
@@ -157,7 +159,7 @@ async function dispatch(
       const schemaPath = flags['schema'] ?? 'src/env.ts'
       const envPath = flags['env'] ?? '.env'
       const schema = await loadSchema(schemaPath, importer)
-      const result = await runCheck({ schema, envPath })
+      const result = await runCheck({ schema, envPath, prefix: flags['prefix'] })
       console.log(formatCheckResult(result))
       return result.valid ? 0 : 1
     }

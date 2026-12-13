@@ -154,7 +154,16 @@ export function defineEnv<
   const cliLoading = (globalThis as Record<symbol, unknown>)[CLI_LOADING] === true
   const onError = cliLoading ? 'silent' : (options?.onError ?? 'throw')
 
-  const raw = resolveSource(options)
+  // While the CLI imports a schema file, the runtime source may not exist at
+  // all (e.g. `adapter: 'vite'` outside Vite has no import.meta.env). The CLI
+  // validates the .env file itself, so fall back to an empty source.
+  let raw: Record<string, string | undefined>
+  try {
+    raw = resolveSource(options)
+  } catch (err) {
+    if (!cliLoading) throw err
+    raw = {}
+  }
 
   // Validate each field individually to collect all errors at once
   const fieldErrors: FieldError[] = []

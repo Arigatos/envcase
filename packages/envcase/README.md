@@ -264,6 +264,7 @@ export const clientEnv = defineEnv(
   { prefix: 'NEXT_PUBLIC_' }
 )
 // Reads NEXT_PUBLIC_APP_URL → env.APP_URL
+// (in client components, also pass `source` — see the Next.js example below)
 
 // VITE_ prefix
 export const env = defineEnv(schema, { adapter: 'vite', prefix: 'VITE_' })
@@ -354,7 +355,10 @@ Reads your schema and writes a `.env.example` file with type annotations and def
 ```bash
 npx envcase generate
 npx envcase generate --schema src/env.ts --output .env.example
+npx envcase generate --prefix VITE_   # writes VITE_API_URL= for schema key API_URL
 ```
+
+If your `defineEnv()` call uses `prefix` (e.g. `'VITE_'` or `'NEXT_PUBLIC_'`), pass the same value with `--prefix` to `generate` and `check` so they use the variable names from your `.env` file.
 
 ```
 [envcase] ✅ Generated .env.example
@@ -376,6 +380,7 @@ Validates your `.env` file against your schema without starting the app. Exits 0
 ```bash
 npx envcase check
 npx envcase check --schema src/env.ts --env .env
+npx envcase check --schema src/env.ts --env .env --prefix VITE_
 ```
 
 ```
@@ -500,7 +505,15 @@ export const serverEnv = defineEnv(schema)
 
 // src/env/client.ts — public, safe in browser
 export const schema = { APP_URL: z.string().url(), ENABLE_ANALYTICS: z.coerce.boolean().default(false) }
-export const clientEnv = defineEnv(schema, { prefix: 'NEXT_PUBLIC_' })
+export const clientEnv = defineEnv(schema, {
+  prefix: 'NEXT_PUBLIC_',
+  // Next.js inlines only literal `process.env.NEXT_PUBLIC_*` references into the
+  // browser bundle, so list each public variable explicitly:
+  source: {
+    NEXT_PUBLIC_APP_URL: process.env.NEXT_PUBLIC_APP_URL,
+    NEXT_PUBLIC_ENABLE_ANALYTICS: process.env.NEXT_PUBLIC_ENABLE_ANALYTICS,
+  },
+})
 ```
 
 ---

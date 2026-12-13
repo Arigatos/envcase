@@ -125,12 +125,15 @@ function formatLine(key: string, info: SchemaInfo): string {
 /**
  * Generate the string content for a `.env.example` file from a Zod schema record.
  * Each key produces one line: `KEY=<default>  # <type> — <required|optional|default: X>`
+ *
+ * @param prefix - Prepended to every key, matching `defineEnv`'s `prefix` option
+ *                 (e.g. `'VITE_'` turns schema key `API_URL` into `VITE_API_URL`).
  */
-export function generateContent(schema: Record<string, z.ZodTypeAny>): string {
+export function generateContent(schema: Record<string, z.ZodTypeAny>, prefix = ''): string {
   const lines: string[] = []
   for (const [key, validator] of Object.entries(schema)) {
     const info = inspectSchema(validator)
-    lines.push(formatLine(key, info))
+    lines.push(formatLine(`${prefix}${key}`, info))
   }
   return lines.join('\n') + '\n'
 }
@@ -140,14 +143,16 @@ export interface RunGenerateOptions {
   schema: Record<string, z.ZodTypeAny>
   /** Path to write the .env.example file. Defaults to '.env.example'. */
   outputPath?: string
+  /** Prefix prepended to every key, as in `defineEnv`'s `prefix` option. */
+  prefix?: string
 }
 
 /**
  * Write a `.env.example` file generated from the given Zod schema.
  */
 export async function runGenerate(options: RunGenerateOptions): Promise<void> {
-  const { schema, outputPath = '.env.example' } = options
-  const content = generateContent(schema)
+  const { schema, outputPath = '.env.example', prefix } = options
+  const content = generateContent(schema, prefix)
   await writeFile(outputPath, content, 'utf8')
   console.log(`[envcase] ✅ Generated ${outputPath}`)
 }

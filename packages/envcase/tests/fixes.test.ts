@@ -140,6 +140,21 @@ describe('defineEnv — onError result', () => {
     }
     expect(() => defineEnv({ A: z3.string() }, { source: {} })).toThrow(EnvCaseError)
   })
+
+  it('does not throw while the CLI is loading, even if the adapter is unavailable', () => {
+    // e.g. adapter: 'vite' imported by the CLI under plain Node has no import.meta.env
+    const key = Symbol.for('envcase.cli-loading')
+    const g = globalThis as Record<symbol, unknown>
+    g[key] = true
+    try {
+      expect(defineEnv({ A: z3.string().default('x') }, { adapter: 'deno' })).toEqual({ A: 'x' })
+      expect(() => defineEnv({ A: z3.string() }, { adapter: 'custom' })).not.toThrow()
+    } finally {
+      delete g[key]
+    }
+    expect(() => defineEnv({ A: z3.string() }, { adapter: 'deno' })).toThrow(/requires a Deno runtime/)
+    expect(() => defineEnv({ A: z3.string() }, { adapter: 'custom' })).toThrow(/requires a source/)
+  })
 })
 
 // ── node adapter outside Node ─────────────────────────────────────────────
